@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BINGO</title>
+<title>XINGO</title>
 
 <!-- ===== Karten-Design ===== -->
 <style id="cardCss">
@@ -93,7 +93,6 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   box-shadow:0 3px 8px rgba(0,0,0,.35)}
 .lb:nth-child(odd){transform:translateY(-3px) rotate(-8deg)}
 .lb:nth-child(even){transform:translateY(3px) rotate(8deg)}
-.logo .sub{margin-left:10px;font:900 15px/1.1 var(--font-display);letter-spacing:.06em;text-transform:uppercase;opacity:.9}
 .status{flex:1;min-width:140px;font-size:14px;opacity:.92}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
 
@@ -124,7 +123,6 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 /* Startseite */
 .start{width:min(100%,720px);text-align:center;padding:30px 26px}
 .start h1{font:900 clamp(26px,4vw,38px)/1.1 var(--font-display);margin:16px 0 6px}
-.round-line{margin:0;font-size:16px}
 .how{font-size:16px;margin:12px auto 0;max-width:560px}
 .empty-balls{display:flex;justify-content:center;gap:10px}
 .empty-balls .lb{width:64px;height:64px;font-size:30px}
@@ -146,26 +144,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .save{font:700 13px var(--font-ui);padding:6px 11px;border-radius:999px;white-space:nowrap;background:#e8faf3;color:var(--c3d)}
 .save.err{background:var(--c0s);color:var(--c0d)}
 .save.view{background:#f1eefc;color:var(--purple)}
-.btn.bingo.hot{background:var(--c0);color:#fff;animation:hot 1.2s ease-in-out infinite}
-@keyframes hot{50%{transform:scale(1.06)}}
 .card-wrap{width:100%}
-
-/* Admin */
-.admin{width:min(100%,760px);padding:24px 26px;display:grid;gap:22px}
-.admin h1{margin:0;font:900 28px var(--font-display)}
-.admin p{margin:0}
-.adm-block{display:grid;gap:10px}
-.adm-block h2{margin:0;font:900 19px var(--font-display)}
-textarea.kat{width:100%;min-height:320px;resize:vertical;font:14px/1.45 Consolas,"Courier New",monospace;padding:12px 14px;
-  border-radius:16px;border:2px solid #e4ddff;outline:none;color:var(--ink);background:#fff}
-textarea.kat:focus{border-color:var(--purple)}
-textarea.json{min-height:220px;background:#faf9ff}
-.kat-info{font-size:14px;color:#5b5880}
-.kat-info .bad{color:var(--c0d);font-weight:800}
-.row-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.out{padding:16px 18px;border-radius:18px;background:var(--c3s)}
-.steps{margin:0;padding-left:22px;display:grid;gap:10px;line-height:1.5}
-.steps .btn{margin-left:6px;vertical-align:middle}
 
 /* Meldung */
 .msg{width:min(100%,560px);text-align:center;font-size:17px;padding:28px}
@@ -189,9 +168,9 @@ textarea.json{min-height:220px;background:#faf9ff}
   .wrap{padding:12px 10px}
   .topbar{padding:10px 14px;gap:10px;flex-wrap:nowrap;justify-content:space-between}
   .lb{width:32px;height:32px;font-size:15px}
-  .logo .sub,.status,.actions .t{display:none}
+  .status,.actions .t{display:none}
   .actions .btn{gap:0;padding:8px 11px;font-size:17px}
-  .start,.admin{padding:22px 16px}
+  .start{padding:22px 16px}
   .sheet-col{min-width:0}
 }
 @media (prefers-reduced-motion:reduce){body{animation:none}}
@@ -211,14 +190,12 @@ textarea.json{min-height:220px;background:#faf9ff}
 <div id="measure" class="card" aria-hidden="true"><div class="card-in"><div class="grid"><button class="cell c0" tabindex="-1"><span class="txt"></span></button></div></div></div>
 
 <header class="topbar">
-  <a class="logo" href="#start" aria-label="Bingo – zur Startseite">
-    <span class="lb c0">B</span><span class="lb c1">I</span><span class="lb c2">N</span><span class="lb c3">G</span><span class="lb c4">O</span>
-    <span class="sub">Begriffe-<br>Bingo</span>
+  <a class="logo" href="#start" aria-label="XINGO – zur Startseite">
+    <span class="lb c0">X</span><span class="lb c1">I</span><span class="lb c2">N</span><span class="lb c3">G</span><span class="lb c4">O</span>
   </a>
   <div class="status" id="status"></div>
   <nav class="actions">
     <a class="btn small" href="#start" id="navStart" aria-label="Startseite"><span aria-hidden="true">🏠</span><span class="t">Start</span></a>
-    <a class="btn small" href="#admin" id="navAdmin" aria-label="Admin"><span aria-hidden="true">⚙️</span><span class="t">Admin</span></a>
   </nav>
 </header>
 
@@ -237,11 +214,10 @@ textarea.json{min-height:220px;background:#faf9ff}
   <!-- Startseite -->
   <section class="view" id="vStart" hidden>
     <div class="panel start">
-      <div class="empty-balls"><span class="lb c0">B</span><span class="lb c1">I</span><span class="lb c2">N</span><span class="lb c3">G</span><span class="lb c4">O</span></div>
-      <h1>Willkommen beim Bingo!</h1>
-      <p class="round-line" id="roundLine"></p>
+      <div class="empty-balls"><span class="lb c0">X</span><span class="lb c1">I</span><span class="lb c2">N</span><span class="lb c3">G</span><span class="lb c4">O</span></div>
+      <h1>Willkommen bei XINGO!</h1>
       <p class="how">Gib deinen Namen ein und du bekommst ein eigenes Blatt. Tippe ein Feld an, sobald der Begriff fällt.
-        Fünf in einer Reihe, Spalte oder Diagonale ergeben <b>BINGO!</b> Dein Blatt wird auf diesem Gerät gespeichert.</p>
+        Fünf in einer Reihe, Spalte oder Diagonale ergeben <b>XINGO!</b> Dein Blatt wird auf diesem Gerät gespeichert.</p>
       <div class="continue" id="continueBox" hidden>
         <span>👋 Weiter mit deinem Blatt <b id="continueName"></b></span>
         <a class="btn purple small" id="continueLink" href="#start">Öffnen →</a>
@@ -270,7 +246,6 @@ textarea.json{min-height:220px;background:#faf9ff}
           <span class="save" id="saveState"></span>
           <span class="sheet-actions" id="ownActions">
             <button class="btn small ghost" id="btnLink" type="button">🔗 Link kopieren</button>
-            <button class="btn small ghost bingo" id="btnBingo" type="button" disabled>🎉 Bingo melden</button>
           </span>
           <span class="sheet-actions" id="viewActions" hidden>
             <button class="btn small purple" id="btnAdopt" type="button">📥 Als mein Blatt übernehmen</button>
@@ -280,55 +255,14 @@ textarea.json{min-height:220px;background:#faf9ff}
       <div class="card-wrap" id="cardWrap"></div>
     </div>
   </section>
-
-  <!-- Admin: neue runde.json zusammenstellen -->
-  <section class="view" id="vAdmin" hidden>
-    <div class="panel admin">
-      <h1>⚙️ Spiel verwalten</h1>
-      <p class="hint">Das Spiel steht in der Datei <code>runde.json</code> im Repo. Hier stellst du die neue Datei zusammen.
-        Ändern kann sie nur, wer auf GitHub Schreibrechte am Repo hat.</p>
-      <div class="adm-block">
-        <h2>Aktuelles Spiel</h2>
-        <p id="admRound"></p>
-        <div class="row-actions"><button class="btn pink" id="btnEnd" type="button" disabled>🏁 Spiel beenden</button></div>
-        <p class="hint" id="endHint"></p>
-      </div>
-      <div class="adm-block">
-        <h2>Kategorien ändern</h2>
-        <p class="hint">Eine Kategorie pro Zeile, mindestens 24. Leerzeilen und Zeilen mit <code>#</code> am Anfang werden ignoriert.
-          <b>Geänderte Kategorien starten ein neues Spiel:</b> Alle bisherigen Blätter werden ungültig.</p>
-        <textarea class="kat" id="katText" spellcheck="false" placeholder="Kategorie 1&#10;Kategorie 2&#10;…"></textarea>
-        <div class="kat-info" id="katInfo"></div>
-        <div class="row-actions"><button class="btn purple" id="btnGen" type="button">📄 runde.json erzeugen</button></div>
-      </div>
-      <div class="adm-block out" id="genOut" hidden>
-        <h2 id="genTitle">runde.json</h2>
-        <ol class="steps">
-          <li>Inhalt kopieren <button class="btn small purple" id="btnGenCopy" type="button">📋 Kopieren</button></li>
-          <li>Datei auf GitHub öffnen <a class="btn small" id="genEdit" href="#admin" target="_blank" rel="noopener">✏️ runde.json bearbeiten</a>,
-            den ganzen Inhalt ersetzen und <b>Commit changes</b> klicken.</li>
-          <li id="genStep3"></li>
-        </ol>
-        <textarea class="kat json" id="genJson" readonly spellcheck="false"></textarea>
-      </div>
-    </div>
-  </section>
 </main>
 
-<div id="banner"><span>BINGO!</span></div>
+<div id="banner"><span>XINGO!</span></div>
 <canvas id="confetti"></canvas>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 'use strict';
-
-/* =====================================================================
-   Repo mit runde.json (für den Link „runde.json bearbeiten“ im Admin-Bereich)
-   Die Seite liest runde.json aus demselben Ordner, in dem index.html liegt.
-   ===================================================================== */
-// @@REPO
-const REPO = 'mauricehoefer/XINGO';
-const RUNDE_EDIT_URL = `https://github.com/${REPO}/edit/main/runde.json`;
 
 /* =====================================================================
    Hilfsfunktionen
@@ -342,7 +276,6 @@ function lsDel(k) { try { localStorage.removeItem(k); } catch { /* egal */ } }
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
-const plural = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
 let toastTimer = 0;
 function toast(msg, err) {
   const t = $('#toast');
@@ -459,7 +392,7 @@ function randomPick(pool, k) { // partielles Fisher-Yates
    Zustand
    ===================================================================== */
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const LETTERS = ['B', 'I', 'N', 'G', 'O'];
+const LETTERS = ['X', 'I', 'N', 'G', 'O'];
 const LINES = [
   [0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 21, 22, 23, 24],
   [0, 5, 10, 15, 20], [1, 6, 11, 16, 21], [2, 7, 12, 17, 22], [3, 8, 13, 18, 23], [4, 9, 14, 19, 24],
@@ -480,7 +413,6 @@ const S = {
   wins: 0,
   ownMem: null,        // eigenes Blatt im Speicher, falls der Browser nichts in localStorage ablegen darf
   saveOk: true,        // eigenes Blatt liegt in localStorage
-  katFilled: null,     // zuletzt automatisch ins Admin-Textfeld geschriebene Liste
 };
 
 /* =====================================================================
@@ -596,13 +528,12 @@ function makeCard(fp, idx, master) {
 /* =====================================================================
    Ansichten
    ===================================================================== */
-const VIEWS = ['vMsg', 'vStart', 'vSheet', 'vAdmin'];
+const VIEWS = ['vMsg', 'vStart', 'vSheet'];
 function show(id, title) {
   VIEWS.forEach(v => { $('#' + v).hidden = v !== id; });
   S.view = id;
   $('#navStart').hidden = id === 'vStart';
-  $('#navAdmin').hidden = id === 'vAdmin';
-  document.title = title ? `${title} · BINGO` : 'BINGO';
+  document.title = title ? `${title} · XINGO` : 'XINGO';
 }
 function showMsg(html, retry, home) {
   $('#msgText').innerHTML = html;
@@ -615,12 +546,11 @@ function updateStatus() {
   $('#status').innerHTML = sp ? spielInfo(sp) : '';
 }
 function spielInfo(sp) {
-  return `${plural(sp.master.length, 'Kategorie', 'Kategorien')}${sp.beendet ? ' · <b>🏁 Spiel beendet</b>' : ''}`;
+  return sp.beendet ? '<b>🏁 Spiel beendet</b>' : '';
 }
 function route() {
   const h = location.hash.replace(/^#\/?/, '');
   if (h.startsWith('blatt/')) openSheet(h);
-  else if (h === 'admin') openAdmin();
   else openStart();
 }
 function goStart() {
@@ -644,7 +574,6 @@ async function openStart() {
 }
 function renderStart() {
   const sp = S.spiel, own = ownSheet();
-  $('#roundLine').innerHTML = spielInfo(sp);
   $('#endedBox').hidden = !sp.beendet;
   $('#newForm').hidden = $('#otherBox').hidden = sp.beendet;
   $('#continueBox').hidden = !own;
@@ -668,7 +597,7 @@ function createSheet(e) {
 }
 
 /* =====================================================================
-   Blatt: Karte anzeigen, stempeln, Link teilen, Bingo melden
+   Blatt: Karte anzeigen, stempeln, Link teilen
    ===================================================================== */
 async function openSheet(h) {
   const nav = ++S.nav, link = parseSheetHash(h);
@@ -728,16 +657,13 @@ function replaceHash() {
 function sheetUrl() { return location.href.split('#')[0] + '#' + sheetHash({ ...S.blatt, marks: S.marks }); }
 function updateSheetBar() {
   const own = !!(S.blatt && S.blatt.own), ende = !!(S.spiel && S.spiel.beendet), st = $('#saveState');
-  const bingo = S.wins ? ` · 🎉 ${S.wins > 1 ? S.wins + '× ' : ''}BINGO` : '';
+  const xingo = S.wins ? ` · 🎉 ${S.wins > 1 ? S.wins + '× ' : ''}XINGO` : '';
   $('#sheetLbl').textContent = own ? 'Blatt von' : 'Geteiltes Blatt von';
-  st.textContent = ende ? `🏁 Spiel beendet${bingo}` : !own ? `👀 nur ansehen${bingo}`
+  st.textContent = ende ? `🏁 Spiel beendet${xingo}` : !own ? `👀 nur ansehen${xingo}`
     : S.saveOk ? '✓ auf diesem Gerät gespeichert' : '⚠️ nur im Link gespeichert';
   st.className = 'save ' + (ende || !own ? 'view' : S.saveOk ? 'ok' : 'err');
   $('#ownActions').hidden = !own;
   $('#viewActions').hidden = own || ende;
-  const b = $('#btnBingo');
-  b.disabled = S.wins === 0;
-  b.classList.toggle('hot', S.wins > 0);
 }
 /** Stempel speichern: sofort in localStorage und in der Adresse */
 function storeMarks() {
@@ -759,16 +685,6 @@ async function copyLink() {
   if (await copyText(url)) toast('Link kopiert. Damit spielst du auf jedem Gerät weiter, also gut aufheben!');
   else prompt('Dein Blatt-Link (kopieren und aufheben):', url);
 }
-async function reportBingo() {
-  const txt = `🎉 ${S.blatt.name} hat BINGO!\nPrüfen: ${sheetUrl()}`;
-  if (navigator.share) {
-    try { await navigator.share({ text: txt }); return; }
-    catch (e) { if (e && e.name === 'AbortError') return; } // abgebrochen: nichts weiter tun
-  }
-  if (await copyText(txt)) toast('Bingo-Nachricht kopiert. Füge sie in eure Chatgruppe ein.');
-  else prompt('Bingo-Nachricht (kopieren und in eure Chatgruppe einfügen):', txt);
-}
-
 /* Karte darstellen (Markup wie bisher) */
 const FIT_MAX = 3.4, FIT_MIN = 1.5;
 const fitCache = new Map();
@@ -811,13 +727,13 @@ function renderCard(animate) {
   evalWins(false);
 }
 
-/* Bingo-Erkennung */
+/* XINGO-Erkennung */
 function evalWins(celebrate) {
   const won = LINES.filter(l => l.every(p => S.marks.has(p)));
   const winSet = new Set(won.flat());
   $$('#cardWrap .cell').forEach(c => c.classList.toggle('win', winSet.has(+c.dataset.p)));
   if (celebrate && won.length > S.wins) {
-    const txt = S.marks.size === 25 ? 'VOLLE KARTE!' : won.length === 1 ? 'BINGO!' : won.length === 2 ? 'DOPPEL-BINGO!' : `${won.length}× BINGO!`;
+    const txt = S.marks.size === 25 ? 'VOLLE KARTE!' : won.length === 1 ? 'XINGO!' : won.length === 2 ? 'DOPPEL-XINGO!' : `${won.length}× XINGO!`;
     showBanner(txt); confetti();
   }
   S.wins = won.length;
@@ -858,87 +774,6 @@ const confetti = (() => {
 })();
 
 /* =====================================================================
-   Admin: neue runde.json zusammenstellen (gespeichert wird auf GitHub)
-   ===================================================================== */
-async function openAdmin() {
-  const nav = ++S.nav;
-  show('vAdmin', 'Admin');
-  if (S.spiel) renderAdmin(); else $('#admRound').textContent = 'Lädt …';
-  try { await loadSpiel(); }
-  catch (e) {
-    if (nav !== S.nav) return;
-    if (!S.spiel) { $('#admRound').textContent = '🙈 ' + e.message; renderKatInfo(); }
-    return;
-  }
-  if (nav !== S.nav) return;
-  renderAdmin();
-}
-function renderAdmin() {
-  const sp = S.spiel, ta = $('#katText');
-  $('#admRound').innerHTML = `${sp.beendet ? '<b>🏁 Beendet</b>' : '<b>▶️ Läuft</b>'} · `
-    + `${plural(sp.master.length, 'Kategorie', 'Kategorien')} · Fingerprint ${esc(sp.fp)}`;
-  const btn = $('#btnEnd');
-  btn.disabled = false;
-  btn.textContent = sp.beendet ? '▶️ Spiel wieder öffnen' : '🏁 Spiel beenden';
-  btn.className = 'btn ' + (sp.beendet ? 'purple' : 'pink');
-  $('#endHint').textContent = sp.beendet
-    ? 'Wieder öffnen: Alle spielen mit ihren bisherigen Blättern und Stempeln weiter.'
-    : 'Beenden sperrt alle Blätter: Niemand kann mehr stempeln oder ein neues Blatt anlegen. Die Blätter bleiben sichtbar.';
-  // die Liste nur vorbelegen, solange niemand darin getippt hat
-  if (S.katFilled === null || ta.value === S.katFilled) {
-    S.katFilled = sp.kategorien.join('\n') + '\n';
-    ta.value = S.katFilled;
-  }
-  renderKatInfo();
-}
-function renderKatInfo() {
-  const { cats, dupes } = parseCategories($('#katText').value), sp = S.spiel;
-  const parts = [`<b>${cats.length}</b> Kategorien`];
-  if (dupes) parts.push(`${dupes} doppelt (werden ignoriert)`);
-  if (sp) {
-    const jetzt = new Set(sp.master.map(catKey)), neu = new Set(cats.map(catKey));
-    const plus = cats.filter(t => !jetzt.has(catKey(t))).length, minus = sp.master.filter(t => !neu.has(catKey(t))).length;
-    parts.push(plus || minus ? `gegenüber dem aktuellen Spiel: <b>+${plus}</b> neu, <b>−${minus}</b> entfernt` : 'gleich wie im aktuellen Spiel');
-  }
-  const fehler = katFehler(cats);
-  if (fehler) parts.push(`<span class="bad">${esc(fehler)}</span>`);
-  $('#katInfo').innerHTML = parts.join(' · ');
-  $('#btnGen').disabled = !!fehler;
-}
-/** Fertige runde.json anzeigen */
-function showGenerated(daten, titel, schritt) {
-  $('#genJson').value = JSON.stringify(daten, null, 2) + '\n';
-  $('#genTitle').textContent = titel;
-  $('#genStep3').textContent = schritt;
-  $('#genOut').hidden = false;
-  $('#genOut').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
-}
-/** Neue Kategorien: neues Spiel, das sofort läuft */
-function generateSpiel() {
-  const { cats } = parseCategories($('#katText').value), fehler = katFehler(cats);
-  if (fehler) { toast(fehler, true); return; }
-  const sp = S.spiel, gleich = sp && fingerprint(buildMaster(cats)) === sp.fp;
-  showGenerated({ beendet: false, kategorien: cats }, gleich ? 'runde.json (gleiche Kategorien)' : 'runde.json für ein neues Spiel',
-    gleich ? 'Die Kategorien sind unverändert, alle Blätter bleiben gültig.'
-      : 'Nach 1–2 Minuten läuft das neue Spiel. Alle sehen beim nächsten Öffnen den Hinweis und legen sich ein neues Blatt an.');
-}
-/** Spiel beenden oder wieder öffnen: gleiche Kategorien, nur „beendet“ wechselt */
-function generateEnde() {
-  const sp = S.spiel;
-  if (!sp) return;
-  const ende = !sp.beendet;
-  showGenerated({ beendet: ende, kategorien: sp.kategorien }, ende ? 'runde.json zum Beenden' : 'runde.json zum Wieder-Öffnen',
-    ende ? 'Nach 1–2 Minuten ist das Spiel beendet. Offene Blätter werden gesperrt, sobald sie den neuen Stand laden.'
-      : 'Nach 1–2 Minuten läuft das Spiel wieder, mit allen bisherigen Blättern und Stempeln.');
-}
-async function copyGenerated() {
-  const ta = $('#genJson');
-  if (await copyText(ta.value)) { toast('Kopiert. Jetzt auf GitHub den Inhalt von runde.json ersetzen.'); return; }
-  ta.focus(); ta.select();
-  toast('Bitte den markierten Text mit Strg+C bzw. ⌘+C kopieren.');
-}
-
-/* =====================================================================
    Ereignisse und Start
    ===================================================================== */
 function bindEvents() {
@@ -954,19 +789,11 @@ function bindEvents() {
     if (!S.blatt.own) { toast('Nur ansehen. Mit „📥 Als mein Blatt übernehmen“ kannst du darauf stempeln.'); return; }
     if (S.marks.has(p)) S.marks.delete(p); else S.marks.add(p);
     c.classList.toggle('marked', S.marks.has(p));
-    const vorher = S.wins;
     evalWins(true);
     storeMarks();
-    if (S.wins > vorher) toast('Glückwunsch! Tippe oben auf „🎉 Bingo melden“, damit alle es erfahren.');
   });
   $('#btnLink').onclick = copyLink;
-  $('#btnBingo').onclick = reportBingo;
   $('#btnAdopt').onclick = adoptSheet;
-  $('#katText').addEventListener('input', () => { $('#genOut').hidden = true; renderKatInfo(); });
-  $('#btnGen').onclick = generateSpiel;
-  $('#btnEnd').onclick = generateEnde;
-  $('#btnGenCopy').onclick = copyGenerated;
-  $('#genEdit').href = RUNDE_EDIT_URL;
 
   // Beim Zurückkehren ins Fenster (höchstens alle 5 s) und auf dem Blatt jede Minute prüfen, ob das Spiel beendet oder geändert wurde
   let lastRefresh = Date.now();
@@ -974,7 +801,6 @@ function bindEvents() {
     if (!force && Date.now() - lastRefresh < 5000) return;
     lastRefresh = Date.now();
     if (S.view === 'vStart') openStart();
-    else if (S.view === 'vAdmin') openAdmin();
     else if (S.view === 'vSheet' && S.blatt) {
       const alt = S.spiel;
       try { await loadSpiel(); } catch { return; }

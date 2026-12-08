@@ -1,19 +1,17 @@
-# XINGO · Begriffe-Bingo
+# XINGO
 
 ## Idee
 
-Bingo mit **5×5-Karten aus Begriffen** (24 Kategorien + **JOKER** in der Mitte), gespielt als **ein einziges Spiel** (keine Runden) über GitHub Pages
+Bingo-Spiel namens **XINGO** (in der Oberfläche heißt es überall XINGO, nie Bingo) mit **5×5-Karten aus Begriffen** (24 Kategorien + **JOKER** in der Mitte), gespielt als **ein einziges Spiel** (keine Runden) über GitHub Pages
 (`https://mauricehoefer.github.io/XINGO/`). **Kein Server, kein Konto, kein Worker.** Alles ist statisch.
 
 - **Startseite:** Name eingeben → neues Blatt (zufällige Karte mit eigenem Seed) **oder** „Weiter mit deinem Blatt“.
 - **Mitspielende** stempeln ihr Blatt. Die Stempel liegen in `localStorage` **und im Link** (`#blatt/…`).
-- **Bingo melden** teilt einen Text mit Prüf-Link über `navigator.share` (Fallback: Zwischenablage, dann `prompt`).
-- **Fremder Link** (gemeldetes Bingo, Gerätewechsel): nur ansehen. „Als mein Blatt übernehmen“ macht ihn zum eigenen Blatt.
-- **Admin** (`#admin`, ohne Passwort) stellt nur eine neue `runde.json` zusammen. Gespeichert wird sie auf github.com
-  (Link `RUNDE_EDIT_URL`). Zwei Aktionen: **Spiel beenden / wieder öffnen** (gleiche Kategorien, nur `beendet` wechselt)
-  und **Kategorien ändern** (neuer Fingerprint → alle Blätter ungültig, neues Spiel).
+- **Fremder Link** (zum Prüfen geschickt, Gerätewechsel): nur ansehen. „Als mein Blatt übernehmen“ macht ihn zum eigenen Blatt.
+- **Kein Admin-Bereich auf der Seite.** Der Admin ändert `runde.json` direkt im Repo: `beendet` umschalten
+  (gleiche Kategorien, Blätter bleiben gültig) oder Kategorien ändern (neuer Fingerprint → alle Blätter ungültig, neues Spiel).
 - **Beendet** (`beendet: true`): Stempeln, neue Blätter und „Übernehmen“ sind gesperrt, Blätter bleiben sichtbar.
-- Es gibt **keine** gemeinsame Blattliste, keine Namensprüfung und keine automatische Bingo-Meldung an andere.
+- Es gibt **keine** gemeinsame Blattliste, keine Namensprüfung und keine Meldung eines XINGO an andere.
   Das geht ohne Dienst, der Schreibzugriffe annimmt, nicht. Einen solchen Dienst hat der Nutzer bewusst abgelehnt.
 
 ## Dateien
@@ -23,7 +21,7 @@ main (wird von GitHub Pages ausgeliefert)
 ├── index.html   # die komplette Seite: HTML, CSS und JS in einer Datei
 ├── runde.json   # das Spiel: { "beendet": false, "kategorien": [...] }
 ├── .nojekyll    # Pages ohne Jekyll ausliefern
-└── README.md    # Spielanleitung + Admin-Ablauf
+└── README.md    # Spielanleitung + Admin-Ablauf (runde.json bearbeiten)
 ```
 
 Der frühere Cloudflare Worker (`worker/`) und der Branch `data` gehören zur alten Server-Version (Git-Historie bis `816e48f`).
@@ -61,17 +59,15 @@ Der frühere Cloudflare Worker (`worker/`) und der Branch `data` gehören zur al
 | Bereich | Inhalt |
 |---|---|
 | `<style id="cardCss">` | **Karten-Design**, Größen in `cqw`, skaliert mit der Kartenbreite |
-| zweites `<style>` | App-Design: Kopfzeile, Startseite, Blatt, Admin, Toast, Handy-Layout (`max-width:640px`), Druck |
-| Markup | Kopfzeile, Ansichten `#vMsg` (Laden/Fehler/alte Kategorienliste), `#vStart`, `#vSheet`, `#vAdmin` |
-| `// @@REPO` | `REPO` und `RUNDE_EDIT_URL` (GitHub-Bearbeiten-Link für `runde.json`) |
+| zweites `<style>` | App-Design: Kopfzeile, Startseite, Blatt, Toast, Handy-Layout (`max-width:640px`), Druck |
+| Markup | Kopfzeile, Ansichten `#vMsg` (Laden/Fehler/alte Kategorienliste), `#vStart`, `#vSheet` |
 | `// @@SEED-START … @@SEED-END` | Seed-Mathematik: Parsen, Masterliste, Fingerprint, Rang/Unrang, Inhalts-Hash, Zufall |
 | Zustand `S` | `spiel` (aus `runde.json`: `{beendet, kategorien, master, fp}`), offenes `blatt {seed, name, own}`, `card`, `marks`, `wins` |
 | `loadSpiel()`/`checkSpiel()`/`katFehler()` | `runde.json` laden und prüfen, wirft `SpielError` mit deutscher Meldung |
 | `// @@LINK-START … @@LINK-END` | `marksToCode`, `codeToMarks`, `sheetHash`, `parseSheetHash` |
 | Eigenes Blatt | `ownSheet()` (nur gültig bei passendem `fp`), `saveOwn()`, `clearOwn()`, `dropStaleSheet()` |
-| Ansichten | `route()` per Hash: `#start` (Standard), `#blatt/…`, `#admin`. `S.nav` verwirft verspätete Antworten |
-| Blatt | `openSheet()`, `renderSheet()`, `storeMarks()`, `adoptSheet()`, `copyLink()`, `reportBingo()`, `cardMarkup()`, `fitFor()`, `evalWins()`, Konfetti |
-| Admin | `openAdmin()`, `renderAdmin()`, `renderKatInfo()` (Zähler, Duplikate, Unterschied zum Spiel), `generateSpiel()`, `generateEnde()` |
+| Ansichten | `route()` per Hash: `#start` (Standard, auch für alte `#admin`-Links), `#blatt/…`. `S.nav` verwirft verspätete Antworten |
+| Blatt | `openSheet()`, `renderSheet()`, `storeMarks()`, `adoptSheet()`, `copyLink()`, `cardMarkup()`, `fitFor()`, `evalWins()`, Konfetti |
 
 Die Marker `@@…` bleiben stehen.
 
@@ -96,6 +92,7 @@ Beim Anlegen zieht die Seite mit `makeCard(fp, randomPick(pool, SLOTS), master)`
 |---|---|
 | `localStorage bingo.blatt` | eigenes Blatt `{seed, name, marks:[…], zeit}`, eins je Gerät (altes Feld `runde` wird ignoriert) |
 
+Die Schlüssel heißen weiter `bingo.*`: Umbenennen würde gespeicherte Blätter verlieren.
 `bingo.pending`, `sessionStorage bingo.admin` und ein altes `bingo.blatt` mit `id` (Server-Version) werden beim Start gelöscht.
 Darf der Browser nichts speichern, hält `S.ownMem` das Blatt im Speicher und der Status zeigt „nur im Link gespeichert“.
 
