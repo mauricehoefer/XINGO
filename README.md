@@ -3,88 +3,69 @@
 Bingo mit Begriffen statt Zahlen, gespielt in Runden. Alle spielen gleichzeitig im Browser, auch auf dem Handy:
 **https://mauricehoefer.github.io/XINGO/**
 
+Die Seite braucht keinen Server und kein Konto. Sie läuft komplett auf GitHub Pages.
+
 ## Mitspielen
 
 1. Seite öffnen, **Namen eingeben** und *Blatt erstellen*: Du bekommst eine eigene 5×5-Karte mit 24 Begriffen und dem JOKER in der Mitte.
-2. Fällt ein Begriff, **Feld antippen**. Die Stempel werden gespeichert, du kannst die Seite also schließen und später weiterspielen.
-3. Fünf in einer Reihe, Spalte oder Diagonale ergeben **BINGO!**
-4. Dein Blatt findest du jederzeit auf der Startseite unter deinem Namen wieder, auch auf einem anderen Gerät.
+2. Fällt ein Begriff, **Feld antippen**. Die Stempel werden auf deinem Gerät gespeichert, du kannst die Seite also schließen und später weiterspielen.
+3. Fünf in einer Reihe, Spalte oder Diagonale ergeben **BINGO!** Dann auf **🎉 Bingo melden** tippen: Das öffnet WhatsApp, Teams, Mail …
+   mit einer fertigen Nachricht samt Link, über den man dein Blatt prüfen kann.
+4. **Anderes Gerät?** Auf deinem Blatt **🔗 Link kopieren** und den Link auf dem anderen Gerät öffnen. Dort *Als mein Blatt übernehmen* tippen.
 
-Die Namen sind für alle sichtbar. Am besten Vornamen oder Spitznamen benutzen.
+Der Link enthält deine Karte und deine Stempel. Wer ihn öffnet, sieht dein Blatt, kann aber nicht stempeln, solange er es nicht übernimmt.
 
-## Admin
+## Admin: neue Runde starten
 
-Oben rechts auf **🔐 Admin** gehen und mit dem Admin-Passwort anmelden.
+Die laufende Runde steht in [`runde.json`](runde.json):
 
-- **Kategorien für die nächste Runde:** eine pro Zeile, mindestens 24. *Speichern* ändert die laufende Runde **nicht**.
-- **Runde beenden & neue Runde starten:** Alle Blätter und Stempel werden gelöscht. Die neue Runde startet mit der Liste
-  aus dem Textfeld, und alle legen sich ein neues Blatt an.
+```json
+{
+  "runde": 1,
+  "kategorien": ["Kategorie 1", "Kategorie 2", "…"]
+}
+```
+
+1. Auf der Seite oben rechts **⚙️ Admin** öffnen, die Kategorien eintragen (eine pro Zeile, mindestens 24) und
+   *runde.json für Runde N erzeugen* klicken.
+2. **📋 Kopieren**, dann **✏️ runde.json bearbeiten** (öffnet GitHub), den ganzen Inhalt ersetzen und *Commit changes* klicken.
+3. Nach 1–2 Minuten läuft die neue Runde. Wer die Seite offen hat, bekommt den Hinweis und legt sich ein neues Blatt an.
+
+Ändern kann `runde.json` nur, wer auf GitHub Schreibrechte am Repo hat. Neue Kategorien bedeuten immer eine neue Runde.
 
 ## So funktioniert es
 
 ```
-GitHub Pages (Branch main)        Cloudflare Worker "xingo-api"          Repo, Branch "data"
-index.html  ── JSON über fetch ──► prüft Eingaben + Admin-Passwort ───►  kategorie.txt, runde.json,
-                                   hält den GitHub-Token geheim           stempel/<id>.json
+GitHub Pages (Branch main)
+├── index.html   die ganze Seite: HTML, CSS und JS in einer Datei, ohne Bibliotheken
+└── runde.json   Rundennummer + Kategorien (liest die Seite, ändern nur auf GitHub)
+
+Browser jedes Mitspielers
+├── localStorage   eigenes Blatt + Stempel
+└── Link           #blatt/<runde>/<seed>/<stempel>/<name>
 ```
 
-- Die Seite selbst ist eine einzige statische Datei (`index.html`) ohne Bibliotheken.
-- Alle Daten liegen im Repo auf dem Branch [`data`](https://github.com/mauricehoefer/XINGO/tree/data). Jede Aktion ist dort ein Commit,
-  alte Runden bleiben in der Historie.
-- Schreiben darf nur der Worker (`worker/worker.js`): Eine Seite auf GitHub Pages kann keinen Token geheim halten.
+Jede Karte hat einen **Seed** (z. B. `CEG53-0YKJSHT3BC2BYQ7L5`). Aus Seed und Kategorienliste lässt sich die Karte
+jederzeit genau wiederherstellen. Deshalb passt ein ganzes Blatt in einen Link.
 
 ## Einrichtung (einmalig)
-
-### 1. GitHub-Token anlegen
-
-GitHub → Settings → Developer settings → **Fine-grained tokens** → *Generate new token*
-
-- Repository access: **Only select repositories** → `XINGO`
-- Permissions → Repository permissions → **Contents: Read and write**
-- Ablaufdatum setzen. Danach einen neuen Token anlegen und wie unten als Secret eintragen.
-
-### 2. Worker bereitstellen (Cloudflare, kostenlos)
-
-```bash
-cd worker
-npx wrangler login                     # öffnet den Browser für den Cloudflare-Login
-npx wrangler deploy                    # zeigt am Ende die Adresse, z. B. https://xingo-api.<name>.workers.dev
-npx wrangler secret put GITHUB_TOKEN   # Token aus Schritt 1 einfügen
-npx wrangler secret put ADMIN_PASSWORT # Admin-Passwort festlegen
-```
-
-Repo, Branch und erlaubte Seiten-Adressen stehen in `worker/wrangler.toml`.
-
-### 3. Worker-Adresse in die Seite eintragen
-
-In `index.html` bei `// @@API-URL` die Adresse aus Schritt 2 eintragen und nach `main` pushen.
-
-### 4. GitHub Pages einschalten
 
 Repo → Settings → Pages → *Build and deployment*: **Deploy from a branch**, Branch `main`, Ordner `/ (root)`.
 Für GitHub Pages im kostenlosen Tarif muss das Repo öffentlich sein.
 
-Der Branch `data` muss existieren, sonst zeigt die Seite „Es läuft gerade keine Runde“.
-Fehlt er, legt der Admin ihn mit *Erste Runde starten* an.
-
 ## Lokal testen
 
 ```bash
-# Worker lokal auf Port 8787; Zugangsdaten in worker/.dev.vars (wird nicht eingecheckt):
-#   GITHUB_TOKEN=github_pat_…
-#   ADMIN_PASSWORT=…
-#   BRANCH=data-test          # optional: eigener Test-Branch statt "data"
-cd worker && npx wrangler dev
-
-# Seite auf Port 8000 (in einem zweiten Terminal, im Hauptordner)
-python3 -m http.server 8000
+python3 -m http.server 8000   # im Hauptordner
 ```
 
-Auf `http://localhost:8000` benutzt die Seite automatisch den lokalen Worker.
+Dann **http://localhost:8000** öffnen. Um einen Rundenwechsel zu testen, `runde.json` lokal ändern und das Fenster neu fokussieren.
 
 ## Grenzen
 
-- GitHub erlaubt etwa 80 schreibende Zugriffe pro Minute und 500 pro Stunde. Stempel werden deshalb gebündelt
-  gesendet (nach 1,5 s Ruhe). Das reicht für eine Gruppe bis etwa 30 Personen.
-  Wird es knapp, speichert die Seite zuerst lokal und sendet automatisch nach.
-- Das Admin-Passwort schützt nur die Admin-Funktionen. Ein Blatt kann jede Person öffnen und stempeln, die den Namen kennt.
+- Es gibt keine gemeinsame Liste der Blätter. Jeder sieht nur sein eigenes Blatt und Links, die ihm geschickt werden.
+- Ein Bingo erfahren die anderen nur über *Bingo melden* (oder durch Rufen).
+- Namen werden nicht auf Eindeutigkeit geprüft. Gleiche Karten sind bei zufälliger Auswahl praktisch ausgeschlossen.
+- Stempel stehen im Link und lassen sich daher von Hand ändern. Wie beim echten Bingo prüft der Admin, ob die
+  gestempelten Begriffe wirklich gefallen sind.
+- Wer die Browserdaten löscht und den Link nicht gespeichert hat, verliert sein Blatt.

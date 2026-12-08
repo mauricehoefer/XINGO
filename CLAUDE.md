@@ -3,85 +3,71 @@
 ## Idee
 
 Bingo mit **5×5-Karten aus Begriffen** (24 Kategorien + **JOKER** in der Mitte), gespielt in **Runden** über GitHub Pages
-(`https://mauricehoefer.github.io/XINGO/`).
+(`https://mauricehoefer.github.io/XINGO/`). **Kein Server, kein Konto, kein Worker.** Alles ist statisch.
 
-- **Startseite:** Name eingeben → neues Blatt (neue Karte mit eigenem Seed) **oder** ein bestehendes Blatt per Name wählen.
-- **Mitspielende** stempeln ihr Blatt. Die Stempel werden gespeichert. Kein Neu-Würfeln, kein Export.
-- **Admin** (Passwort, nur im Worker gespeichert) pflegt die Kategorien. Änderungen gelten **erst ab der nächsten Runde**.
-  *Neue Runde starten* = Runde vorbei: alle Blätter und Stempel werden gelöscht, Namen sind wieder frei.
-- **Alle Daten liegen im Repo** (Branch `data`). Geschrieben wird nur über einen **Cloudflare Worker**, der den GitHub-Token hält.
-- Innerhalb einer Runde gibt es keine zwei Blätter mit gleichem Namen (ohne Groß/Klein) oder gleichem Karteninhalt.
+- **Startseite:** Name eingeben → neues Blatt (zufällige Karte mit eigenem Seed) **oder** „Weiter mit deinem Blatt“.
+- **Mitspielende** stempeln ihr Blatt. Die Stempel liegen in `localStorage` **und im Link** (`#blatt/…`).
+- **Bingo melden** teilt einen Text mit Prüf-Link über `navigator.share` (Fallback: Zwischenablage, dann `prompt`).
+- **Fremder Link** (gemeldetes Bingo, Gerätewechsel): nur ansehen. „Als mein Blatt übernehmen“ macht ihn zum eigenen Blatt.
+- **Admin** (`#admin`, ohne Passwort) stellt nur eine neue `runde.json` zusammen. Gespeichert wird sie auf github.com
+  (Link `RUNDE_EDIT_URL`). Neue Kategorien bedeuten immer eine neue Runde.
+- Es gibt **keine** gemeinsame Blattliste, keine Namensprüfung und keine automatische Bingo-Meldung an andere.
+  Das geht ohne Dienst, der Schreibzugriffe annimmt, nicht. Einen solchen Dienst hat der Nutzer bewusst abgelehnt.
 
 ## Dateien
 
 ```
 main (wird von GitHub Pages ausgeliefert)
-├── index.html          # die komplette Seite: HTML, CSS und JS in einer Datei
-├── worker/
-│   ├── worker.js       # Cloudflare Worker "xingo-api", ohne Abhängigkeiten
-│   └── wrangler.toml   # Name, REPO, BRANCH, ALLOWED_ORIGINS (Secrets NICHT hier)
-├── .nojekyll           # Pages ohne Jekyll ausliefern
-└── README.md           # Spielanleitung + Einrichtung
-
-data (verwaister Branch, wird nur vom Worker beschrieben)
-├── kategorie.txt       # Kategorien für die NÄCHSTE Runde
-├── runde.json          # laufende Runde + Blätter-Index
-├── stempel/<id>.json   # Stempel je Blatt
-└── LIESMICH.md
+├── index.html   # die komplette Seite: HTML, CSS und JS in einer Datei
+├── runde.json   # laufende Runde: { "runde": 1, "kategorien": [...] }
+├── .nojekyll    # Pages ohne Jekyll ausliefern
+└── README.md    # Spielanleitung + Admin-Ablauf
 ```
 
-Das Admin-Passwort und der Token stehen **nirgends im Repo** (Repo und Pages sind öffentlich).
-Sie sind Worker-Secrets (`ADMIN_PASSWORT`, `GITHUB_TOKEN`), lokal in `worker/.dev.vars` (gitignored).
+Der frühere Cloudflare Worker (`worker/`) und der Branch `data` gehören zur alten Server-Version (Git-Historie bis `816e48f`).
 
-## Datenformat (Branch `data`)
+## `runde.json`
 
 ```json
-// runde.json
-{ "version": 1, "runde": 3, "start": "2026-12-08T10:00:00Z", "fp": "CEG53", "master": ["sortierte", "Masterliste"],
-  "blaetter": { "<id>": { "name": "Anna", "seed": "CEG53-…", "h": "<contentHash>", "zeit": "…" } } }
-// stempel/<id>.json
-{ "marks": [0, 6, 12], "zeit": "…" }
+{ "runde": 3, "kategorien": ["Begriff A", "Begriff B", "…"] }
 ```
 
-- `master`/`fp` werden beim Rundenstart eingefroren. Seeds einer Runde bleiben dekodierbar, auch wenn `kategorie.txt` schon geändert ist.
-- `id` = 8 Zeichen `[a-z0-9]`, vom Worker zufällig vergeben. Der Name ist nur ein Wert, kein Dateiname.
-- Eine Stempel-Datei je Blatt, damit gleichzeitiges Stempeln verschiedener Personen nicht dieselbe Datei trifft.
+- `runde`: ganze Zahl ≥ 1. `kategorien`: Liste von Texten. Sie wird mit `parseCategories(kategorien.join('\n'))` eingelesen
+  (Leerzeilen, `#`-Zeilen und Duplikate fallen weg), dann `buildMaster` → `fingerprint`.
+- Grenzen: mindestens `SLOTS` (24), höchstens `MASTER_MAX` (500) Kategorien, je höchstens `KAT_MAX_LEN` (200) Zeichen.
+- Die Seite lädt sie mit `fetch('runde.json?v=…', {cache:'no-store'})` beim Start, beim Fokus (höchstens alle 5 s) und
+  auf dem Blatt jede Minute (`REFRESH_MS`). Ändern sich `runde` oder `fp`, ist das eigene Blatt ungültig.
+- **Format nur abwärtskompatibel erweitern.** Eine laufende Runde muss nach einem Deploy weiter lesbar sein.
 
-## Worker-API (`worker/worker.js`)
+## Blatt-Link (`// @@LINK-START … @@LINK-END`)
 
-| Route | Wer | Wirkung |
-|---|---|---|
-| `GET /zustand` | alle | Runde, Start, `fp`, `master`, Blätter `{id, name, h, zeit}` |
-| `GET /blatt/:id` | alle | Blatt inkl. `master`, `seed`, `marks`; `410`, wenn es nicht (mehr) existiert |
-| `POST /blatt` `{runde, name, seed, h}` | alle | Blatt anlegen. `409 name` (mit `id`) / `409 karte` / `410 runde` |
-| `PUT /blatt/:id/stempel` `{runde, marks}` | alle | Stempel speichern (gleiche Stempel → kein Commit) |
-| `POST /admin/login` | Admin | Passwort prüfen |
-| `GET` / `PUT /admin/kategorien` `{text}` | Admin | `kategorie.txt` lesen/schreiben |
-| `POST /admin/neue-runde` `{text, fp, master}` | Admin | **ein** Commit (Git-Data-API): `runde.json` neu, `kategorie.txt`, alle `stempel/*` löschen. Legt den Branch an, falls er fehlt |
+```
+#blatt/<runde>/<seed>/<stempel>/<name>      z. B. #blatt/1/CEG53-0YKJSHT3BC2BYQ7L5/V/Zo%C3%AB
+```
 
-- Admin-Routen erwarten den Header `X-Admin-Passwort` (URL-kodiert). Vergleich in konstanter Zeit.
-- Fehler kommen als `{ fehler: "<code>", meldung: "<deutscher Text>" }`. Die Seite zeigt `meldung` an.
-- Schreiben = Lesen-Ändern-Schreiben mit `sha`. Bei `409`/`422` (jemand war schneller, auch auf anderen Dateien desselben Branches)
-  wiederholt `mitWiederholung()` mit zufälliger Wartezeit. Danach `503 beschaeftigt`; die Seite versucht es dann selbst erneut.
-- Die **Seed-Mathematik steckt nur in `index.html`**. Der Worker prüft Format, Fingerprint und Eindeutigkeit, dekodiert aber nicht.
-  `normName()` im Worker entspricht `normCat()` in der Seite.
-- CORS nur für `ALLOWED_ORIGINS`. Neue Origins (z. B. eigene Domain) dort eintragen.
+- `stempel` = Bitmaske der 24 Kategorie-Felder in Base36 (groß), `0` = keine Stempel. Bit `p < 12 ? p : p - 1`,
+  JOKER (Feld 12) fehlt immer und wird beim Einlesen ergänzt.
+- `name` mit `encodeURIComponent`. Beim Parsen gehört alles nach dem 4. `/` zum Namen.
+- Beim Stempeln aktualisiert `history.replaceState` die Adresse (kein `hashchange`, kein neuer Verlaufseintrag).
+- Alte Links `#blatt/<8 Zeichen>` (Server-Version) führen mit Hinweis zur Startseite.
+- **Link-Format nicht brechen.** Verschickte Links müssen innerhalb einer Runde gültig bleiben.
 
 ## Aufbau von `index.html`
 
 | Bereich | Inhalt |
 |---|---|
 | `<style id="cardCss">` | **Karten-Design**, Größen in `cqw`, skaliert mit der Kartenbreite |
-| zweites `<style>` | App-Design: Kopfzeile, Startseite, Blatt, Admin, Toast, Handy-Layout (`max-width:640px`) |
-| Markup | Kopfzeile, Ansichten `#vMsg` (Laden/Fehler), `#vStart`, `#vSheet`, `#vAdmin` |
-| `// @@API-URL` | Adresse des Workers. Auf `localhost`/`127.0.0.1` automatisch `http://<host>:8787` |
+| zweites `<style>` | App-Design: Kopfzeile, Startseite, Blatt, Admin, Toast, Handy-Layout (`max-width:640px`), Druck |
+| Markup | Kopfzeile, Ansichten `#vMsg` (Laden/Fehler/andere Runde), `#vStart`, `#vSheet`, `#vAdmin` |
+| `// @@REPO` | `REPO` und `RUNDE_EDIT_URL` (GitHub-Bearbeiten-Link für `runde.json`) |
 | `// @@SEED-START … @@SEED-END` | Seed-Mathematik: Parsen, Masterliste, Fingerprint, Rang/Unrang, Inhalts-Hash, Zufall |
-| Zustand `S` | Runde (`zustand`), offenes Blatt, Karte, Stempel, Admin-Passwort (sessionStorage) |
-| `api()` | `fetch` zum Worker, wirft `ApiError` mit `status`, `code`, deutscher Meldung |
-| Ansichten | `route()` per Hash: `#start` (Standard), `#blatt/<id>`, `#admin`. `S.nav` verwirft verspätete Antworten |
-| Blatt | `openSheet()`, `cardMarkup()`, `fitFor()`, `evalWins()`, Konfetti |
-| Stempel speichern | `queueMarks()` → `localStorage bingo.pending` → `saveNow()` nach 1,5 s Ruhe; Retry 5/15/30 s, bei `503` nach 2–6 s |
-| Admin | `openAdmin()`, `renderKatInfo()` (Zähler, Duplikate, Unterschied zur laufenden Runde), `saveKat()`, `newRound()` |
+| Zustand `S` | `spiel` (aus `runde.json`), offenes `blatt {runde, seed, name, own}`, `card`, `marks`, `wins` |
+| `loadSpiel()`/`checkSpiel()`/`katFehler()` | `runde.json` laden und prüfen, wirft `SpielError` mit deutscher Meldung |
+| `// @@LINK-START … @@LINK-END` | `marksToCode`, `codeToMarks`, `sheetHash`, `parseSheetHash` |
+| Eigenes Blatt | `ownSheet()` (nur gültig bei passender `runde` + `fp`), `saveOwn()`, `clearOwn()`, `dropStaleSheet()` |
+| Ansichten | `route()` per Hash: `#start` (Standard), `#blatt/…`, `#admin`. `S.nav` verwirft verspätete Antworten |
+| Blatt | `openSheet()`, `renderSheet()`, `storeMarks()`, `adoptSheet()`, `copyLink()`, `reportBingo()`, `cardMarkup()`, `fitFor()`, `evalWins()`, Konfetti |
+| Admin | `openAdmin()`, `renderKatInfo()` (Zähler, Duplikate, Unterschied zur laufenden Runde), `generateRunde()` |
 
 Die Marker `@@…` bleiben stehen.
 
@@ -98,36 +84,33 @@ Die Marker `@@…` bleiben stehen.
 7. **Position auf der Karte:** `texts[0..23]` füllen die Felder 0–24 der Reihe nach und überspringen Feld 12 (`JOKER_POS`):
    `p < 12 ? p : p - 1`.
 
-Beim Anlegen zieht die Seite mit `newUniqueCard(fp, master, used)` aus der **ganzen** Masterliste der Runde,
-bis der `contentHash` in der Runde noch nicht vorkommt. Der Worker prüft das noch einmal atomar.
+Beim Anlegen zieht die Seite mit `makeCard(fp, randomPick(pool, SLOTS), master)` aus der **ganzen** Masterliste der Runde.
 
-## Weitere Speicherorte im Browser
+## Speicherorte im Browser
 
 | Schlüssel | Inhalt |
 |---|---|
-| `localStorage bingo.blatt` | zuletzt geöffnetes Blatt `{runde, id, name}` → „Weiter mit …“ auf der Startseite |
-| `localStorage bingo.pending` | noch nicht gesendete Stempel `{"<runde>/<id>": [marks]}` |
-| `sessionStorage bingo.admin` | Admin-Passwort für die laufende Sitzung |
+| `localStorage bingo.blatt` | eigenes Blatt `{runde, seed, name, marks:[…], zeit}`, eins je Gerät |
+
+`bingo.pending`, `sessionStorage bingo.admin` und ein altes `bingo.blatt` mit `id` (Server-Version) werden beim Start gelöscht.
+Darf der Browser nichts speichern, hält `S.ownMem` das Blatt im Speicher und der Status zeigt „nur im Link gespeichert“.
 
 ## Regeln für Änderungen
 
 - **Seed-Kompatibilität nicht brechen.** Diese Teile bestimmen jeden Seed:
   Sortierung der Masterliste, `normCat`/`catKey`, `cyrb53`, Fingerprint-Länge und -Format, Rang-Kodierung, `SLOTS = 24`, `JOKER_POS = 12`.
-  Laufende Runden speichern Seeds. Eine Änderung braucht ein neues Seed-Format und eine neue `runde.json`-Version.
-- **`contentHash` nicht ändern.** Sonst greift die Duplikatprüfung innerhalb einer Runde nicht mehr.
-- **Grenzen an beiden Stellen gleich halten:** `NAME_MAX`, `KAT_MAX_LEN`, `MASTER_MAX` stehen in `index.html` und `worker/worker.js`.
-- **Format von `runde.json`/`stempel/*.json` nur abwärtskompatibel erweitern.** Eine laufende Runde muss nach einem Deploy weiter lesbar sein.
-- **Keine Geheimnisse ins Repo.** Passwort und Token nur als Worker-Secrets bzw. in `worker/.dev.vars`.
-- **Schreibzugriffe sparsam halten:** GitHub erlaubt ca. 80 schreibende Aufrufe pro Minute und 500 pro Stunde. Stempel bleiben gebündelt.
-  Neue Funktionen nicht pro Klick committen lassen.
-- **Cloudflare-Free-Plan:** höchstens 50 Subrequests pro Anfrage. Deshalb sind die Versuche in `mitWiederholung` begrenzt,
-  und es gibt keine Schleifen über alle Stempel-Dateien.
-- **Einzeldatei beibehalten:** `index.html` ohne externe Bibliotheken, CDN-Links oder Build-Schritt. Der Worker ebenfalls ohne Abhängigkeiten.
-- **Sprache:** Oberfläche, Fehlermeldungen, Commit-Nachrichten des Workers und Code-Kommentare sind auf Deutsch.
+  Verschickte Links enthalten Seeds. Eine Änderung braucht ein neues Seed- und Link-Format.
+- **`contentHash` nicht ändern** (Teil des Seed-Blocks, steckt in `makeCard` als `h`).
+- **Kein Server, keine Geheimnisse.** Keine Tokens oder Passwörter in die Seite: Repo und Pages sind öffentlich.
+- **Einzeldatei beibehalten:** `index.html` ohne externe Bibliotheken, CDN-Links oder Build-Schritt.
+- **Sprache:** Oberfläche, Fehlermeldungen und Code-Kommentare sind auf Deutsch.
 
 ## Testen
 
-- **Lokal mit echtem GitHub:** `cd worker && npx wrangler dev` (Zugangsdaten in `.dev.vars`, am besten `BRANCH=data-test`),
-  dazu `python3 -m http.server 8000` im Hauptordner → `http://localhost:8000`.
-- **Ohne Zugangsdaten:** `worker.js` lässt sich in Node (≥ 18) importieren. `globalThis.fetch` für `api.github.com` durch einen
-  In-Memory-Nachbau der Contents- und Git-Data-Endpunkte ersetzen und `worker.fetch(new Request(…), env)` aufrufen.
+- **Lokal:** `python3 -m http.server 8000` im Hauptordner → `http://localhost:8000`. Rundenwechsel: `runde.json` lokal ändern,
+  Fenster neu fokussieren (nach > 5 s).
+- **Logik ohne Browser:** Die Blöcke `@@SEED` und `@@LINK` aus `index.html` herausschneiden und in Node (≥ 18) per
+  `new Function(…)` ausführen. Prüfen: Rundreise `marksToCode`/`codeToMarks`, `sheetHash`/`parseSheetHash` mit Sondernamen,
+  `decodeSeed(makeSeed(…))`, Fingerprint der Platzhalterliste in `runde.json` = `CEG53`.
+- **Im Browser automatisiert:** Ein Headless-Chromium liegt unter `~/Library/Caches/ms-playwright/chromium_headless_shell-*`.
+  Er lässt sich mit `--remote-debugging-port` über das DevTools-Protokoll (Nodes eingebautes `WebSocket`) steuern.
