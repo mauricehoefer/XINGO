@@ -133,6 +133,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .newform{margin:24px 0 0;display:grid;gap:10px;justify-items:center}
 .newform .row{display:flex;gap:10px;width:100%;max-width:540px;flex-wrap:wrap;justify-content:center}
 .newform .text-in{min-width:220px}
+.ended{margin:20px 0 0;padding:14px 18px;border-radius:16px;background:var(--c3s);font-size:16px}
 .other{margin-top:26px;padding-top:18px;border-top:2px dashed #e4ddff}
 .other p{margin:0}
 
@@ -222,7 +223,7 @@ textarea.json{min-height:220px;background:#faf9ff}
 </header>
 
 <main class="wrap">
-  <!-- Meldung (Laden, Fehler, Blatt aus anderer Runde) -->
+  <!-- Meldung (Laden, Fehler, Blatt zu alter Kategorienliste) -->
   <section class="view" id="vMsg">
     <div class="panel msg">
       <p id="msgText">Lädt …</p>
@@ -245,6 +246,7 @@ textarea.json{min-height:220px;background:#faf9ff}
         <span>👋 Weiter mit deinem Blatt <b id="continueName"></b></span>
         <a class="btn purple small" id="continueLink" href="#start">Öffnen →</a>
       </div>
+      <p class="ended" id="endedBox" hidden>🏁 <b>Das Spiel ist beendet.</b> Danke fürs Mitspielen! Neue Blätter gibt es erst, wenn das nächste Spiel startet.</p>
       <form class="newform" id="newForm" autocomplete="off">
         <label class="lbl" for="nameIn">Neues Blatt</label>
         <div class="row">
@@ -252,7 +254,7 @@ textarea.json{min-height:220px;background:#faf9ff}
           <button class="btn purple big" id="btnCreate" type="submit">🎲 Blatt erstellen</button>
         </div>
       </form>
-      <div class="other">
+      <div class="other" id="otherBox">
         <p class="hint">📱 <b>Auf einem anderen Gerät weiterspielen?</b> Öffne dort einfach deinen Blatt-Link.
           Du bekommst ihn auf deinem Blatt über <b>🔗 Link kopieren</b>.</p>
       </div>
@@ -282,16 +284,19 @@ textarea.json{min-height:220px;background:#faf9ff}
   <!-- Admin: neue runde.json zusammenstellen -->
   <section class="view" id="vAdmin" hidden>
     <div class="panel admin">
-      <h1>⚙️ Neue Runde vorbereiten</h1>
-      <p class="hint">Die Runde steht in der Datei <code>runde.json</code> im Repo. Hier stellst du die neue Datei zusammen.
+      <h1>⚙️ Spiel verwalten</h1>
+      <p class="hint">Das Spiel steht in der Datei <code>runde.json</code> im Repo. Hier stellst du die neue Datei zusammen.
         Ändern kann sie nur, wer auf GitHub Schreibrechte am Repo hat.</p>
       <div class="adm-block">
-        <h2>Laufende Runde</h2>
+        <h2>Aktuelles Spiel</h2>
         <p id="admRound"></p>
+        <div class="row-actions"><button class="btn pink" id="btnEnd" type="button" disabled>🏁 Spiel beenden</button></div>
+        <p class="hint" id="endHint"></p>
       </div>
       <div class="adm-block">
-        <h2>Kategorien für die nächste Runde</h2>
-        <p class="hint">Eine Kategorie pro Zeile, mindestens 24. Leerzeilen und Zeilen mit <code>#</code> am Anfang werden ignoriert.</p>
+        <h2>Kategorien ändern</h2>
+        <p class="hint">Eine Kategorie pro Zeile, mindestens 24. Leerzeilen und Zeilen mit <code>#</code> am Anfang werden ignoriert.
+          <b>Geänderte Kategorien starten ein neues Spiel:</b> Alle bisherigen Blätter werden ungültig.</p>
         <textarea class="kat" id="katText" spellcheck="false" placeholder="Kategorie 1&#10;Kategorie 2&#10;…"></textarea>
         <div class="kat-info" id="katInfo"></div>
         <div class="row-actions"><button class="btn purple" id="btnGen" type="button">📄 runde.json erzeugen</button></div>
@@ -302,7 +307,7 @@ textarea.json{min-height:220px;background:#faf9ff}
           <li>Inhalt kopieren <button class="btn small purple" id="btnGenCopy" type="button">📋 Kopieren</button></li>
           <li>Datei auf GitHub öffnen <a class="btn small" id="genEdit" href="#admin" target="_blank" rel="noopener">✏️ runde.json bearbeiten</a>,
             den ganzen Inhalt ersetzen und <b>Commit changes</b> klicken.</li>
-          <li>Nach 1–2 Minuten läuft die neue Runde. Alle sehen beim nächsten Öffnen den Hinweis und legen sich ein neues Blatt an.</li>
+          <li id="genStep3"></li>
         </ol>
         <textarea class="kat json" id="genJson" readonly spellcheck="false"></textarea>
       </div>
@@ -462,14 +467,14 @@ const LINES = [
 ];
 const NAME_MAX = 30;           // Zeichen pro Name
 const KAT_MAX_LEN = 200;       // Zeichen pro Kategorie
-const MASTER_MAX = 500;        // Kategorien pro Runde
-const REFRESH_MS = 60000;      // so oft prüft ein offenes Blatt, ob eine neue Runde begonnen hat
+const MASTER_MAX = 500;        // Kategorien im Spiel
+const REFRESH_MS = 60000;      // so oft prüft ein offenes Blatt, ob das Spiel beendet oder geändert wurde
 
 const S = {
   nav: 0,              // zählt Seitenwechsel; verspätete Antworten alter Wechsel werden verworfen
   view: '',
-  spiel: null,         // aus runde.json: {runde, kategorien, master, fp}
-  blatt: null,         // offenes Blatt {runde, seed, name, own}; own = eigenes Blatt dieses Geräts (stempelbar)
+  spiel: null,         // aus runde.json: {beendet, kategorien, master, fp}
+  blatt: null,         // offenes Blatt {seed, name, own}; own = eigenes Blatt dieses Geräts (stempelbar)
   card: null,          // Karte {fp, idx, texts, seed, h}
   marks: new Set([JOKER_POS]),
   wins: 0,
@@ -479,14 +484,14 @@ const S = {
 };
 
 /* =====================================================================
-   runde.json: laufende Runde und ihre Kategorien
+   runde.json: das Spiel, seine Kategorien und ob es beendet ist
    ===================================================================== */
 class SpielError extends Error {}
 async function loadSpiel() {
   let r, data;
   try { r = await fetch('runde.json?v=' + Date.now(), { cache: 'no-store' }); }
   catch { throw new SpielError('Die Seite ist gerade nicht erreichbar. Bist du online?'); }
-  if (r.status === 404) throw new SpielError('Es ist noch keine Runde eingerichtet: Die Datei runde.json fehlt im Repo.');
+  if (r.status === 404) throw new SpielError('Es ist noch kein Spiel eingerichtet: Die Datei runde.json fehlt im Repo.');
   if (!r.ok) throw new SpielError(`runde.json konnte nicht geladen werden (Fehler ${r.status}).`);
   try { data = await r.json(); } catch { throw new SpielError('runde.json ist kein gültiges JSON. Bitte die Datei im Repo prüfen.'); }
   const spiel = checkSpiel(data);
@@ -495,10 +500,11 @@ async function loadSpiel() {
   updateStatus();
   return spiel;
 }
-/** Inhalt von runde.json prüfen -> {runde, kategorien, master, fp} oder Fehlertext */
+/** Inhalt von runde.json prüfen -> {beendet, kategorien, master, fp} oder Fehlertext.
+    Ein altes Feld „runde“ (frühere Rundenzählung) wird ignoriert. */
 function checkSpiel(d) {
   if (!d || typeof d !== 'object') return 'runde.json ist leer.';
-  if (!Number.isInteger(d.runde) || d.runde < 1) return 'runde.json: „runde“ muss eine ganze Zahl ab 1 sein.';
+  if (d.beendet !== undefined && typeof d.beendet !== 'boolean') return 'runde.json: „beendet“ muss true oder false sein.';
   if (!Array.isArray(d.kategorien) || d.kategorien.some(k => typeof k !== 'string')) {
     return 'runde.json: „kategorien“ muss eine Liste von Texten sein.';
   }
@@ -506,7 +512,7 @@ function checkSpiel(d) {
   const fehler = katFehler(cats);
   if (fehler) return 'runde.json: ' + fehler;
   const master = buildMaster(cats);
-  return { runde: d.runde, kategorien: cats, master, fp: fingerprint(master) };
+  return { beendet: d.beendet === true, kategorien: cats, master, fp: fingerprint(master) };
 }
 /** Grenzen der Kategorienliste prüfen -> Fehlertext oder '' */
 function katFehler(cats) {
@@ -517,8 +523,9 @@ function katFehler(cats) {
 }
 
 /* =====================================================================
-   Blatt-Link: #blatt/<runde>/<seed>/<stempel>/<name>
+   Blatt-Link: #blatt/<seed>/<stempel>/<name>
    stempel = Bitmaske der 24 Kategorie-Felder (ohne JOKER) in Base36, "0" = keine Stempel
+   Ältere Links #blatt/<runde>/<seed>/<stempel>/<name> werden weiter gelesen, die Rundennummer fällt weg.
    ===================================================================== */
 // @@LINK-START
 function marksToCode(marks) {
@@ -538,43 +545,44 @@ function codeToMarks(code) {
   for (let b = 0; b < SLOTS; b++) if ((n >> b) & 1) marks.add(b < JOKER_POS ? b : b + 1);
   return marks;
 }
-/** Blatt {runde, seed, marks, name} -> Hash ohne "#" */
+/** Blatt {seed, marks, name} -> Hash ohne "#" */
 function sheetHash(b) {
-  return `blatt/${b.runde}/${b.seed}/${marksToCode(b.marks)}/${encodeURIComponent(b.name)}`;
+  return `blatt/${b.seed}/${marksToCode(b.marks)}/${encodeURIComponent(b.name)}`;
 }
-/** Hash ohne "#" -> {runde, seed, marks, name} oder null. Alles nach dem 4. "/" gehört zum Namen. */
+/** Hash ohne "#" -> {seed, marks, name} oder null. Alles nach dem Stempel-Teil gehört zum Namen.
+    Eine führende Rundennummer (alte Links) wird übersprungen: Ein Seed enthält immer ein "-". */
 function parseSheetHash(h) {
-  const m = /^blatt\/(\d{1,9})\/([0-9A-Za-z]{5}-[0-9A-Za-z]+)\/([0-9A-Za-z]{1,5})\/(.+)$/.exec(h);
+  const m = /^blatt\/(?:\d{1,9}\/)?([0-9A-Za-z]{5}-[0-9A-Za-z]+)\/([0-9A-Za-z]{1,5})\/(.+)$/.exec(h);
   if (!m) return null;
-  const marks = codeToMarks(m[3]);
+  const marks = codeToMarks(m[2]);
   let name;
-  try { name = normCat(decodeURIComponent(m[4])); } catch { return null; }
+  try { name = normCat(decodeURIComponent(m[3])); } catch { return null; }
   if (!marks || !name || [...name].length > NAME_MAX) return null;
-  return { runde: +m[1], seed: m[2].toUpperCase(), marks, name };
+  return { seed: m[1].toUpperCase(), marks, name };
 }
 // @@LINK-END
 
 /* =====================================================================
    Eigenes Blatt dieses Geräts (localStorage bingo.blatt)
    ===================================================================== */
-/** Eigenes Blatt {runde, seed, name, marks:Set}, nur wenn es zur laufenden Runde passt, sonst null */
+/** Eigenes Blatt {seed, name, marks:Set}, nur wenn es zur aktuellen Kategorienliste passt, sonst null */
 function ownSheet() {
   const b = lsGet('bingo.blatt', null) || S.ownMem, sp = S.spiel;
-  if (!b || !sp || b.runde !== sp.runde || typeof b.seed !== 'string' || typeof b.name !== 'string') return null;
+  if (!b || !sp || typeof b.seed !== 'string' || typeof b.name !== 'string') return null;
   const p = parseSeed(b.seed);
   if (!p || p.fp !== sp.fp || !decodeSeed(b.seed, sp.master)) return null;
   const marks = new Set((Array.isArray(b.marks) ? b.marks : []).filter(x => Number.isInteger(x) && x >= 0 && x < 25));
   marks.add(JOKER_POS);
-  return { runde: b.runde, seed: b.seed, name: b.name, marks };
+  return { seed: b.seed, name: b.name, marks };
 }
 /** Eigenes Blatt speichern; false, wenn der Browser nichts in localStorage ablegen darf */
 function saveOwn(b) {
-  const o = { runde: b.runde, seed: b.seed, name: b.name, marks: [...b.marks].sort((x, y) => x - y), zeit: new Date().toISOString() };
+  const o = { seed: b.seed, name: b.name, marks: [...b.marks].sort((x, y) => x - y), zeit: new Date().toISOString() };
   S.ownMem = o;
   return lsSet('bingo.blatt', o);
 }
 function clearOwn() { lsDel('bingo.blatt'); S.ownMem = null; }
-/** Blatt einer vergangenen Runde löschen; true, wenn eins gelöscht wurde */
+/** Blatt zu einer alten Kategorienliste löschen; true, wenn eins gelöscht wurde */
 function dropStaleSheet() {
   if (!S.spiel || !(lsGet('bingo.blatt', null) || S.ownMem) || ownSheet()) return false;
   clearOwn();
@@ -604,7 +612,10 @@ function showMsg(html, retry, home) {
 }
 function updateStatus() {
   const sp = S.spiel;
-  $('#status').innerHTML = sp ? `Runde <b>${sp.runde}</b> · ${plural(sp.master.length, 'Kategorie', 'Kategorien')}` : '';
+  $('#status').innerHTML = sp ? spielInfo(sp) : '';
+}
+function spielInfo(sp) {
+  return `${plural(sp.master.length, 'Kategorie', 'Kategorien')}${sp.beendet ? ' · <b>🏁 Spiel beendet</b>' : ''}`;
 }
 function route() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -628,19 +639,21 @@ async function openStart() {
     return;
   }
   if (nav !== S.nav) return;
-  if (dropStaleSheet()) toast(`Runde ${S.spiel.runde} hat begonnen. Leg dir ein neues Blatt an.`);
+  if (dropStaleSheet()) toast('Die Kategorien wurden geändert, ein neues Spiel läuft. Leg dir ein neues Blatt an.');
   show('vStart'); renderStart();
 }
 function renderStart() {
   const sp = S.spiel, own = ownSheet();
-  $('#roundLine').innerHTML = `Runde <b>${sp.runde}</b> · ${plural(sp.master.length, 'Kategorie', 'Kategorien')}`;
+  $('#roundLine').innerHTML = spielInfo(sp);
+  $('#endedBox').hidden = !sp.beendet;
+  $('#newForm').hidden = $('#otherBox').hidden = sp.beendet;
   $('#continueBox').hidden = !own;
   if (own) { $('#continueName').textContent = own.name; $('#continueLink').href = '#' + sheetHash(own); }
 }
 function createSheet(e) {
   e.preventDefault();
   const sp = S.spiel;
-  if (!sp) return;
+  if (!sp || sp.beendet) return;
   const name = normCat($('#nameIn').value);
   if (!name) { toast('Bitte einen Namen eingeben.', true); return; }
   if ([...name].length > NAME_MAX) { toast(`Der Name darf höchstens ${NAME_MAX} Zeichen lang sein.`, true); return; }
@@ -648,7 +661,7 @@ function createSheet(e) {
   if (own && !confirm(`Auf diesem Gerät gibt es schon das Blatt von „${own.name}“.\n\n`
     + 'Trotzdem ein neues Blatt erstellen? Das alte ist dann weg, außer du hast dir seinen Link gespeichert.')) return;
   const card = makeCard(sp.fp, randomPick(sp.master.map((_, i) => i), SLOTS), sp.master);
-  const b = { runde: sp.runde, seed: card.seed, name, marks: new Set([JOKER_POS]) };
+  const b = { seed: card.seed, name, marks: new Set([JOKER_POS]) };
   if (!saveOwn(b)) toast('Dein Browser speichert nichts dauerhaft. Kopiere dir den Link (🔗), sonst ist das Blatt beim Schließen weg.', true);
   $('#nameIn').value = '';
   location.hash = '#' + sheetHash(b);
@@ -666,7 +679,8 @@ async function openSheet(h) {
     goStart();
     return;
   }
-  if (!S.spiel || S.spiel.runde !== link.runde) { // Link aus einer anderen Runde: erst den neuesten Stand holen
+  const p = parseSeed(link.seed);
+  if (!S.spiel || !p || p.fp !== S.spiel.fp) { // Link zu einer anderen Kategorienliste: erst den neuesten Stand holen
     if (!S.spiel) showMsg('Blatt wird geladen …');
     try { await loadSpiel(); }
     catch (e) { if (nav === S.nav && !S.spiel) showMsg('🙈 ' + esc(e.message), true); if (!S.spiel) return; }
@@ -676,9 +690,9 @@ async function openSheet(h) {
 }
 function renderSheet(link) {
   const sp = S.spiel, p = parseSeed(link.seed);
-  if (link.runde !== sp.runde || !p || p.fp !== sp.fp) {
-    const wann = link.runde === sp.runde ? `zu einer älteren Kategorienliste von Runde ${sp.runde}` : `zu Runde ${link.runde}`;
-    showMsg(`🕰️ Das Blatt von <b>${esc(link.name)}</b> gehört ${wann}.<br>Aktuell läuft Runde ${sp.runde}.`, false, true);
+  if (!p || p.fp !== sp.fp) {
+    showMsg(`🕰️ Das Blatt von <b>${esc(link.name)}</b> gehört zu einer älteren Kategorienliste.<br>`
+      + 'Die Kategorien wurden inzwischen geändert, das Blatt gilt nicht mehr.', false, true);
     return;
   }
   const idx = decodeSeed(link.seed, sp.master);
@@ -694,7 +708,7 @@ function renderSheet(link) {
     }
   }
   const same = S.card && S.card.seed === link.seed;
-  S.blatt = { runde: sp.runde, seed: link.seed, name: mine ? own.name : link.name, own: mine };
+  S.blatt = { seed: link.seed, name: mine ? own.name : link.name, own: mine };
   S.saveOk = mine && (lsGet('bingo.blatt', null) || {}).seed === link.seed;
   $('#sheetName').textContent = S.blatt.name;
   show('vSheet', S.blatt.name);
@@ -713,13 +727,14 @@ function replaceHash() {
 }
 function sheetUrl() { return location.href.split('#')[0] + '#' + sheetHash({ ...S.blatt, marks: S.marks }); }
 function updateSheetBar() {
-  const own = !!(S.blatt && S.blatt.own), st = $('#saveState');
+  const own = !!(S.blatt && S.blatt.own), ende = !!(S.spiel && S.spiel.beendet), st = $('#saveState');
+  const bingo = S.wins ? ` · 🎉 ${S.wins > 1 ? S.wins + '× ' : ''}BINGO` : '';
   $('#sheetLbl').textContent = own ? 'Blatt von' : 'Geteiltes Blatt von';
-  st.textContent = !own ? `👀 nur ansehen${S.wins ? ` · 🎉 ${S.wins > 1 ? S.wins + '× ' : ''}BINGO` : ''}`
+  st.textContent = ende ? `🏁 Spiel beendet${bingo}` : !own ? `👀 nur ansehen${bingo}`
     : S.saveOk ? '✓ auf diesem Gerät gespeichert' : '⚠️ nur im Link gespeichert';
-  st.className = 'save ' + (!own ? 'view' : S.saveOk ? 'ok' : 'err');
+  st.className = 'save ' + (ende || !own ? 'view' : S.saveOk ? 'ok' : 'err');
   $('#ownActions').hidden = !own;
-  $('#viewActions').hidden = own;
+  $('#viewActions').hidden = own || ende;
   const b = $('#btnBingo');
   b.disabled = S.wins === 0;
   b.classList.toggle('hot', S.wins > 0);
@@ -731,6 +746,7 @@ function storeMarks() {
   updateSheetBar();
 }
 function adoptSheet() {
+  if (S.spiel && S.spiel.beendet) { toast('🏁 Das Spiel ist beendet.'); return; }
   const own = ownSheet();
   if (own && own.seed !== S.blatt.seed && !confirm(`Auf diesem Gerät gibt es schon das Blatt von „${own.name}“.\n\n`
     + `Durch das Blatt von „${S.blatt.name}“ ersetzen? Das alte ist dann weg, außer du hast dir seinen Link gespeichert.`)) return;
@@ -744,7 +760,7 @@ async function copyLink() {
   else prompt('Dein Blatt-Link (kopieren und aufheben):', url);
 }
 async function reportBingo() {
-  const txt = `🎉 ${S.blatt.name} hat BINGO! (Runde ${S.blatt.runde})\nPrüfen: ${sheetUrl()}`;
+  const txt = `🎉 ${S.blatt.name} hat BINGO!\nPrüfen: ${sheetUrl()}`;
   if (navigator.share) {
     try { await navigator.share({ text: txt }); return; }
     catch (e) { if (e && e.name === 'AbortError') return; } // abgebrochen: nichts weiter tun
@@ -859,7 +875,15 @@ async function openAdmin() {
 }
 function renderAdmin() {
   const sp = S.spiel, ta = $('#katText');
-  $('#admRound').innerHTML = `<b>Runde ${sp.runde}</b> · ${plural(sp.master.length, 'Kategorie', 'Kategorien')} · Fingerprint ${esc(sp.fp)}`;
+  $('#admRound').innerHTML = `${sp.beendet ? '<b>🏁 Beendet</b>' : '<b>▶️ Läuft</b>'} · `
+    + `${plural(sp.master.length, 'Kategorie', 'Kategorien')} · Fingerprint ${esc(sp.fp)}`;
+  const btn = $('#btnEnd');
+  btn.disabled = false;
+  btn.textContent = sp.beendet ? '▶️ Spiel wieder öffnen' : '🏁 Spiel beenden';
+  btn.className = 'btn ' + (sp.beendet ? 'purple' : 'pink');
+  $('#endHint').textContent = sp.beendet
+    ? 'Wieder öffnen: Alle spielen mit ihren bisherigen Blättern und Stempeln weiter.'
+    : 'Beenden sperrt alle Blätter: Niemand kann mehr stempeln oder ein neues Blatt anlegen. Die Blätter bleiben sichtbar.';
   // die Liste nur vorbelegen, solange niemand darin getippt hat
   if (S.katFilled === null || ta.value === S.katFilled) {
     S.katFilled = sp.kategorien.join('\n') + '\n';
@@ -867,7 +891,6 @@ function renderAdmin() {
   }
   renderKatInfo();
 }
-const naechsteRunde = () => (S.spiel ? S.spiel.runde + 1 : 1);
 function renderKatInfo() {
   const { cats, dupes } = parseCategories($('#katText').value), sp = S.spiel;
   const parts = [`<b>${cats.length}</b> Kategorien`];
@@ -875,23 +898,38 @@ function renderKatInfo() {
   if (sp) {
     const jetzt = new Set(sp.master.map(catKey)), neu = new Set(cats.map(catKey));
     const plus = cats.filter(t => !jetzt.has(catKey(t))).length, minus = sp.master.filter(t => !neu.has(catKey(t))).length;
-    parts.push(plus || minus ? `gegenüber der laufenden Runde: <b>+${plus}</b> neu, <b>−${minus}</b> entfernt` : 'gleich wie in der laufenden Runde');
+    parts.push(plus || minus ? `gegenüber dem aktuellen Spiel: <b>+${plus}</b> neu, <b>−${minus}</b> entfernt` : 'gleich wie im aktuellen Spiel');
   }
   const fehler = katFehler(cats);
   if (fehler) parts.push(`<span class="bad">${esc(fehler)}</span>`);
   $('#katInfo').innerHTML = parts.join(' · ');
-  const btn = $('#btnGen');
-  btn.textContent = `📄 runde.json für Runde ${naechsteRunde()} erzeugen`;
-  btn.disabled = !!fehler;
+  $('#btnGen').disabled = !!fehler;
 }
-function generateRunde() {
-  const { cats } = parseCategories($('#katText').value), fehler = katFehler(cats);
-  if (fehler) { toast(fehler, true); return; }
-  const runde = naechsteRunde();
-  $('#genJson').value = JSON.stringify({ runde, kategorien: cats }, null, 2) + '\n';
-  $('#genTitle').textContent = `runde.json für Runde ${runde}`;
+/** Fertige runde.json anzeigen */
+function showGenerated(daten, titel, schritt) {
+  $('#genJson').value = JSON.stringify(daten, null, 2) + '\n';
+  $('#genTitle').textContent = titel;
+  $('#genStep3').textContent = schritt;
   $('#genOut').hidden = false;
   $('#genOut').scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth', block: 'start' });
+}
+/** Neue Kategorien: neues Spiel, das sofort läuft */
+function generateSpiel() {
+  const { cats } = parseCategories($('#katText').value), fehler = katFehler(cats);
+  if (fehler) { toast(fehler, true); return; }
+  const sp = S.spiel, gleich = sp && fingerprint(buildMaster(cats)) === sp.fp;
+  showGenerated({ beendet: false, kategorien: cats }, gleich ? 'runde.json (gleiche Kategorien)' : 'runde.json für ein neues Spiel',
+    gleich ? 'Die Kategorien sind unverändert, alle Blätter bleiben gültig.'
+      : 'Nach 1–2 Minuten läuft das neue Spiel. Alle sehen beim nächsten Öffnen den Hinweis und legen sich ein neues Blatt an.');
+}
+/** Spiel beenden oder wieder öffnen: gleiche Kategorien, nur „beendet“ wechselt */
+function generateEnde() {
+  const sp = S.spiel;
+  if (!sp) return;
+  const ende = !sp.beendet;
+  showGenerated({ beendet: ende, kategorien: sp.kategorien }, ende ? 'runde.json zum Beenden' : 'runde.json zum Wieder-Öffnen',
+    ende ? 'Nach 1–2 Minuten ist das Spiel beendet. Offene Blätter werden gesperrt, sobald sie den neuen Stand laden.'
+      : 'Nach 1–2 Minuten läuft das Spiel wieder, mit allen bisherigen Blättern und Stempeln.');
 }
 async function copyGenerated() {
   const ta = $('#genJson');
@@ -912,6 +950,7 @@ function bindEvents() {
     if (!c || !S.card || !S.blatt) return;
     const p = +c.dataset.p;
     if (p === JOKER_POS) return;
+    if (S.spiel && S.spiel.beendet) { toast('🏁 Das Spiel ist beendet. Stempeln geht nicht mehr.'); return; }
     if (!S.blatt.own) { toast('Nur ansehen. Mit „📥 Als mein Blatt übernehmen“ kannst du darauf stempeln.'); return; }
     if (S.marks.has(p)) S.marks.delete(p); else S.marks.add(p);
     c.classList.toggle('marked', S.marks.has(p));
@@ -924,11 +963,12 @@ function bindEvents() {
   $('#btnBingo').onclick = reportBingo;
   $('#btnAdopt').onclick = adoptSheet;
   $('#katText').addEventListener('input', () => { $('#genOut').hidden = true; renderKatInfo(); });
-  $('#btnGen').onclick = generateRunde;
+  $('#btnGen').onclick = generateSpiel;
+  $('#btnEnd').onclick = generateEnde;
   $('#btnGenCopy').onclick = copyGenerated;
   $('#genEdit').href = RUNDE_EDIT_URL;
 
-  // Beim Zurückkehren ins Fenster (höchstens alle 5 s) und auf dem Blatt jede Minute prüfen, ob eine neue Runde läuft
+  // Beim Zurückkehren ins Fenster (höchstens alle 5 s) und auf dem Blatt jede Minute prüfen, ob das Spiel beendet oder geändert wurde
   let lastRefresh = Date.now();
   const refresh = async force => {
     if (!force && Date.now() - lastRefresh < 5000) return;
@@ -938,13 +978,16 @@ function bindEvents() {
     else if (S.view === 'vSheet' && S.blatt) {
       const alt = S.spiel;
       try { await loadSpiel(); } catch { return; }
-      if (S.view !== 'vSheet' || !S.blatt || (alt.runde === S.spiel.runde && alt.fp === S.spiel.fp)) return;
-      if (S.blatt.own) {
+      if (S.view !== 'vSheet' || !S.blatt || (alt.beendet === S.spiel.beendet && alt.fp === S.spiel.fp)) return;
+      if (alt.fp === S.spiel.fp) { // nur beendet / wieder geöffnet
+        updateSheetBar();
+        toast(S.spiel.beendet ? '🏁 Das Spiel ist beendet. Stempeln geht nicht mehr.' : '▶️ Das Spiel läuft wieder.', S.spiel.beendet);
+      } else if (S.blatt.own) {
         clearOwn();
         S.blatt = null; S.card = null;
-        toast(`Runde ${alt.runde} ist vorbei, jetzt läuft Runde ${S.spiel.runde}. Leg dir ein neues Blatt an.`, true);
+        toast('Die Kategorien wurden geändert, ein neues Spiel läuft. Leg dir ein neues Blatt an.', true);
         goStart();
-      } else route(); // fremdes Blatt: Hinweis „gehört zu Runde …“
+      } else route(); // fremdes Blatt: Hinweis „gehört zu einer älteren Kategorienliste“
     }
   };
   window.addEventListener('focus', () => refresh());

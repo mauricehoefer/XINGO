@@ -1,8 +1,8 @@
-# XINGO · Begriffe-Bingo in Runden
+# XINGO · Begriffe-Bingo
 
 ## Idee
 
-Bingo mit **5×5-Karten aus Begriffen** (24 Kategorien + **JOKER** in der Mitte), gespielt in **Runden** über GitHub Pages
+Bingo mit **5×5-Karten aus Begriffen** (24 Kategorien + **JOKER** in der Mitte), gespielt als **ein einziges Spiel** (keine Runden) über GitHub Pages
 (`https://mauricehoefer.github.io/XINGO/`). **Kein Server, kein Konto, kein Worker.** Alles ist statisch.
 
 - **Startseite:** Name eingeben → neues Blatt (zufällige Karte mit eigenem Seed) **oder** „Weiter mit deinem Blatt“.
@@ -10,7 +10,9 @@ Bingo mit **5×5-Karten aus Begriffen** (24 Kategorien + **JOKER** in der Mitte)
 - **Bingo melden** teilt einen Text mit Prüf-Link über `navigator.share` (Fallback: Zwischenablage, dann `prompt`).
 - **Fremder Link** (gemeldetes Bingo, Gerätewechsel): nur ansehen. „Als mein Blatt übernehmen“ macht ihn zum eigenen Blatt.
 - **Admin** (`#admin`, ohne Passwort) stellt nur eine neue `runde.json` zusammen. Gespeichert wird sie auf github.com
-  (Link `RUNDE_EDIT_URL`). Neue Kategorien bedeuten immer eine neue Runde.
+  (Link `RUNDE_EDIT_URL`). Zwei Aktionen: **Spiel beenden / wieder öffnen** (gleiche Kategorien, nur `beendet` wechselt)
+  und **Kategorien ändern** (neuer Fingerprint → alle Blätter ungültig, neues Spiel).
+- **Beendet** (`beendet: true`): Stempeln, neue Blätter und „Übernehmen“ sind gesperrt, Blätter bleiben sichtbar.
 - Es gibt **keine** gemeinsame Blattliste, keine Namensprüfung und keine automatische Bingo-Meldung an andere.
   Das geht ohne Dienst, der Schreibzugriffe annimmt, nicht. Einen solchen Dienst hat der Nutzer bewusst abgelehnt.
 
@@ -19,7 +21,7 @@ Bingo mit **5×5-Karten aus Begriffen** (24 Kategorien + **JOKER** in der Mitte)
 ```
 main (wird von GitHub Pages ausgeliefert)
 ├── index.html   # die komplette Seite: HTML, CSS und JS in einer Datei
-├── runde.json   # laufende Runde: { "runde": 1, "kategorien": [...] }
+├── runde.json   # das Spiel: { "beendet": false, "kategorien": [...] }
 ├── .nojekyll    # Pages ohne Jekyll ausliefern
 └── README.md    # Spielanleitung + Admin-Ablauf
 ```
@@ -29,28 +31,30 @@ Der frühere Cloudflare Worker (`worker/`) und der Branch `data` gehören zur al
 ## `runde.json`
 
 ```json
-{ "runde": 3, "kategorien": ["Begriff A", "Begriff B", "…"] }
+{ "beendet": false, "kategorien": ["Begriff A", "Begriff B", "…"] }
 ```
 
-- `runde`: ganze Zahl ≥ 1. `kategorien`: Liste von Texten. Sie wird mit `parseCategories(kategorien.join('\n'))` eingelesen
+- `beendet`: optional, `true`/`false` (fehlt = `false`). Ein altes Feld `runde` wird ignoriert. `kategorien`: Liste von Texten. Sie wird mit `parseCategories(kategorien.join('\n'))` eingelesen
   (Leerzeilen, `#`-Zeilen und Duplikate fallen weg), dann `buildMaster` → `fingerprint`.
 - Grenzen: mindestens `SLOTS` (24), höchstens `MASTER_MAX` (500) Kategorien, je höchstens `KAT_MAX_LEN` (200) Zeichen.
 - Die Seite lädt sie mit `fetch('runde.json?v=…', {cache:'no-store'})` beim Start, beim Fokus (höchstens alle 5 s) und
-  auf dem Blatt jede Minute (`REFRESH_MS`). Ändern sich `runde` oder `fp`, ist das eigene Blatt ungültig.
-- **Format nur abwärtskompatibel erweitern.** Eine laufende Runde muss nach einem Deploy weiter lesbar sein.
+  auf dem Blatt jede Minute (`REFRESH_MS`). Ändert sich `fp`, ist das eigene Blatt ungültig. Ändert sich nur `beendet`, wird das Blatt gesperrt/freigegeben.
+- **Format nur abwärtskompatibel erweitern.** Ein laufendes Spiel muss nach einem Deploy weiter lesbar sein.
 
 ## Blatt-Link (`// @@LINK-START … @@LINK-END`)
 
 ```
-#blatt/<runde>/<seed>/<stempel>/<name>      z. B. #blatt/1/CEG53-0YKJSHT3BC2BYQ7L5/V/Zo%C3%AB
+#blatt/<seed>/<stempel>/<name>      z. B. #blatt/CEG53-0YKJSHT3BC2BYQ7L5/V/Zo%C3%AB
 ```
 
 - `stempel` = Bitmaske der 24 Kategorie-Felder in Base36 (groß), `0` = keine Stempel. Bit `p < 12 ? p : p - 1`,
   JOKER (Feld 12) fehlt immer und wird beim Einlesen ergänzt.
-- `name` mit `encodeURIComponent`. Beim Parsen gehört alles nach dem 4. `/` zum Namen.
+- `name` mit `encodeURIComponent`. Beim Parsen gehört alles nach dem Stempel-Teil zum Namen.
+- Ältere Links `#blatt/<runde>/<seed>/<stempel>/<name>` werden weiter gelesen, die Rundennummer wird übersprungen
+  (ein Seed enthält immer `-`, eine Rundennummer nie).
 - Beim Stempeln aktualisiert `history.replaceState` die Adresse (kein `hashchange`, kein neuer Verlaufseintrag).
 - Alte Links `#blatt/<8 Zeichen>` (Server-Version) führen mit Hinweis zur Startseite.
-- **Link-Format nicht brechen.** Verschickte Links müssen innerhalb einer Runde gültig bleiben.
+- **Link-Format nicht brechen.** Verschickte Links müssen gültig bleiben, solange sich die Kategorien nicht ändern.
 
 ## Aufbau von `index.html`
 
@@ -58,16 +62,16 @@ Der frühere Cloudflare Worker (`worker/`) und der Branch `data` gehören zur al
 |---|---|
 | `<style id="cardCss">` | **Karten-Design**, Größen in `cqw`, skaliert mit der Kartenbreite |
 | zweites `<style>` | App-Design: Kopfzeile, Startseite, Blatt, Admin, Toast, Handy-Layout (`max-width:640px`), Druck |
-| Markup | Kopfzeile, Ansichten `#vMsg` (Laden/Fehler/andere Runde), `#vStart`, `#vSheet`, `#vAdmin` |
+| Markup | Kopfzeile, Ansichten `#vMsg` (Laden/Fehler/alte Kategorienliste), `#vStart`, `#vSheet`, `#vAdmin` |
 | `// @@REPO` | `REPO` und `RUNDE_EDIT_URL` (GitHub-Bearbeiten-Link für `runde.json`) |
 | `// @@SEED-START … @@SEED-END` | Seed-Mathematik: Parsen, Masterliste, Fingerprint, Rang/Unrang, Inhalts-Hash, Zufall |
-| Zustand `S` | `spiel` (aus `runde.json`), offenes `blatt {runde, seed, name, own}`, `card`, `marks`, `wins` |
+| Zustand `S` | `spiel` (aus `runde.json`: `{beendet, kategorien, master, fp}`), offenes `blatt {seed, name, own}`, `card`, `marks`, `wins` |
 | `loadSpiel()`/`checkSpiel()`/`katFehler()` | `runde.json` laden und prüfen, wirft `SpielError` mit deutscher Meldung |
 | `// @@LINK-START … @@LINK-END` | `marksToCode`, `codeToMarks`, `sheetHash`, `parseSheetHash` |
-| Eigenes Blatt | `ownSheet()` (nur gültig bei passender `runde` + `fp`), `saveOwn()`, `clearOwn()`, `dropStaleSheet()` |
+| Eigenes Blatt | `ownSheet()` (nur gültig bei passendem `fp`), `saveOwn()`, `clearOwn()`, `dropStaleSheet()` |
 | Ansichten | `route()` per Hash: `#start` (Standard), `#blatt/…`, `#admin`. `S.nav` verwirft verspätete Antworten |
 | Blatt | `openSheet()`, `renderSheet()`, `storeMarks()`, `adoptSheet()`, `copyLink()`, `reportBingo()`, `cardMarkup()`, `fitFor()`, `evalWins()`, Konfetti |
-| Admin | `openAdmin()`, `renderKatInfo()` (Zähler, Duplikate, Unterschied zur laufenden Runde), `generateRunde()` |
+| Admin | `openAdmin()`, `renderAdmin()`, `renderKatInfo()` (Zähler, Duplikate, Unterschied zum Spiel), `generateSpiel()`, `generateEnde()` |
 
 Die Marker `@@…` bleiben stehen.
 
@@ -84,13 +88,13 @@ Die Marker `@@…` bleiben stehen.
 7. **Position auf der Karte:** `texts[0..23]` füllen die Felder 0–24 der Reihe nach und überspringen Feld 12 (`JOKER_POS`):
    `p < 12 ? p : p - 1`.
 
-Beim Anlegen zieht die Seite mit `makeCard(fp, randomPick(pool, SLOTS), master)` aus der **ganzen** Masterliste der Runde.
+Beim Anlegen zieht die Seite mit `makeCard(fp, randomPick(pool, SLOTS), master)` aus der **ganzen** Masterliste.
 
 ## Speicherorte im Browser
 
 | Schlüssel | Inhalt |
 |---|---|
-| `localStorage bingo.blatt` | eigenes Blatt `{runde, seed, name, marks:[…], zeit}`, eins je Gerät |
+| `localStorage bingo.blatt` | eigenes Blatt `{seed, name, marks:[…], zeit}`, eins je Gerät (altes Feld `runde` wird ignoriert) |
 
 `bingo.pending`, `sessionStorage bingo.admin` und ein altes `bingo.blatt` mit `id` (Server-Version) werden beim Start gelöscht.
 Darf der Browser nichts speichern, hält `S.ownMem` das Blatt im Speicher und der Status zeigt „nur im Link gespeichert“.
@@ -107,7 +111,7 @@ Darf der Browser nichts speichern, hält `S.ownMem` das Blatt im Speicher und de
 
 ## Testen
 
-- **Lokal:** `python3 -m http.server 8000` im Hauptordner → `http://localhost:8000`. Rundenwechsel: `runde.json` lokal ändern,
+- **Lokal:** `python3 -m http.server 8000` im Hauptordner → `http://localhost:8000`. Beenden/neue Kategorien: `runde.json` lokal ändern,
   Fenster neu fokussieren (nach > 5 s).
 - **Logik ohne Browser:** Die Blöcke `@@SEED` und `@@LINK` aus `index.html` herausschneiden und in Node (≥ 18) per
   `new Function(…)` ausführen. Prüfen: Rundreise `marksToCode`/`codeToMarks`, `sheetHash`/`parseSheetHash` mit Sondernamen,

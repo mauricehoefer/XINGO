@@ -1,6 +1,6 @@
 # XINGO · Begriffe-Bingo
 
-Bingo mit Begriffen statt Zahlen, gespielt in Runden. Alle spielen gleichzeitig im Browser, auch auf dem Handy:
+Bingo mit Begriffen statt Zahlen. Alle spielen gleichzeitig im Browser, auch auf dem Handy:
 **https://mauricehoefer.github.io/XINGO/**
 
 Die Seite braucht keinen Server und kein Konto. Sie läuft komplett auf GitHub Pages.
@@ -15,34 +15,42 @@ Die Seite braucht keinen Server und kein Konto. Sie läuft komplett auf GitHub P
 
 Der Link enthält deine Karte und deine Stempel. Wer ihn öffnet, sieht dein Blatt, kann aber nicht stempeln, solange er es nicht übernimmt.
 
-## Admin: neue Runde starten
+## Admin: Spiel verwalten
 
-Die laufende Runde steht in [`runde.json`](runde.json):
+Das Spiel steht in [`runde.json`](runde.json):
 
 ```json
 {
-  "runde": 1,
+  "beendet": false,
   "kategorien": ["Kategorie 1", "Kategorie 2", "…"]
 }
 ```
 
-1. Auf der Seite oben rechts **⚙️ Admin** öffnen, die Kategorien eintragen (eine pro Zeile, mindestens 24) und
-   *runde.json für Runde N erzeugen* klicken.
-2. **📋 Kopieren**, dann **✏️ runde.json bearbeiten** (öffnet GitHub), den ganzen Inhalt ersetzen und *Commit changes* klicken.
-3. Nach 1–2 Minuten läuft die neue Runde. Wer die Seite offen hat, bekommt den Hinweis und legt sich ein neues Blatt an.
+Auf der Seite oben rechts **⚙️ Admin** öffnen. Dort gibt es zwei Aktionen:
 
-Ändern kann `runde.json` nur, wer auf GitHub Schreibrechte am Repo hat. Neue Kategorien bedeuten immer eine neue Runde.
+- **🏁 Spiel beenden:** Alle Blätter werden gesperrt. Niemand kann mehr stempeln oder ein neues Blatt anlegen,
+  die Blätter bleiben aber sichtbar. Danach heißt der Knopf **▶️ Spiel wieder öffnen** und alle spielen mit ihren
+  bisherigen Stempeln weiter.
+- **Kategorien ändern:** Liste bearbeiten (eine pro Zeile, mindestens 24) und *runde.json erzeugen* klicken.
+  Geänderte Kategorien starten ein neues Spiel: Alle bisherigen Blätter werden ungültig.
+
+So kommt die Änderung ins Spiel:
+
+1. **📋 Kopieren**, dann **✏️ runde.json bearbeiten** (öffnet GitHub), den ganzen Inhalt ersetzen und *Commit changes* klicken.
+2. Nach 1–2 Minuten gilt der neue Stand. Wer die Seite offen hat, bekommt einen Hinweis.
+
+Ändern kann `runde.json` nur, wer auf GitHub Schreibrechte am Repo hat.
 
 ## So funktioniert es
 
 ```
 GitHub Pages (Branch main)
 ├── index.html   die ganze Seite: HTML, CSS und JS in einer Datei, ohne Bibliotheken
-└── runde.json   Rundennummer + Kategorien (liest die Seite, ändern nur auf GitHub)
+└── runde.json   Kategorien + beendet ja/nein (liest die Seite, ändern nur auf GitHub)
 
 Browser jedes Mitspielers
 ├── localStorage   eigenes Blatt + Stempel
-└── Link           #blatt/<runde>/<seed>/<stempel>/<name>
+└── Link           #blatt/<seed>/<stempel>/<name>
 ```
 
 Jede Karte hat einen **Seed** (z. B. `CEG53-0YKJSHT3BC2BYQ7L5`). Aus Seed und Kategorienliste lässt sich die Karte
@@ -59,7 +67,7 @@ Für GitHub Pages im kostenlosen Tarif muss das Repo öffentlich sein.
 python3 -m http.server 8000   # im Hauptordner
 ```
 
-Dann **http://localhost:8000** öffnen. Um einen Rundenwechsel zu testen, `runde.json` lokal ändern und das Fenster neu fokussieren.
+Dann **http://localhost:8000** öffnen. Um Beenden oder neue Kategorien zu testen, `runde.json` lokal ändern und das Fenster neu fokussieren.
 
 ## Grenzen
 
