@@ -88,6 +88,12 @@ body{min-height:100vh;min-height:100dvh;font-family:var(--font-ui);color:var(--i
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   background-image:radial-gradient(rgba(255,255,255,.22) 2px,transparent 2.6px);background-size:28px 28px}
 @keyframes bgshift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+/* Startseite: schräge Streifen statt Punkte, laufen langsam nach rechts.
+   Streifenabstand 40·√2 px schräg = genau 80 px waagerecht, deshalb ist die Schleife nahtlos. */
+body[data-view="vStart"]::before{left:-80px;background-size:auto;
+  background-image:repeating-linear-gradient(-45deg,rgba(255,255,255,.2) 0 28.284px,transparent 28.284px 56.569px);
+  animation:stripes 3.5s linear infinite;will-change:transform}
+@keyframes stripes{to{transform:translateX(80px)}}
 
 /* Kopfzeile */
 .topbar{position:relative;z-index:2;display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;
@@ -139,6 +145,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .empty-balls .lb{width:64px;height:64px;font-size:30px}
 .continue{margin:20px 0 0;padding:12px 16px;border-radius:16px;background:var(--c3s);display:flex;gap:12px;
   align-items:center;justify-content:center;flex-wrap:wrap;font-weight:700}
+.continue .made{flex-basis:100%;margin-top:-6px}
 .continue-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .newform{margin:24px 0 0;display:grid;gap:10px;justify-items:center}
 .newform .row{display:flex;gap:10px;width:100%;max-width:540px;flex-wrap:wrap;justify-content:center}
@@ -150,7 +157,9 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 /* Blatt */
 .sheet-col{width:min(100%,calc((100vh - 210px) / 1.21));width:min(100%,calc((100dvh - 210px) / 1.21));min-width:280px;display:flex;flex-direction:column;gap:14px}
 .sheet-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding:12px 18px}
+.sheet-head{display:flex;flex-direction:column;gap:6px;min-width:0}
 .sheet-name{margin:0;display:flex;flex-direction:column;gap:5px;min-width:0}
+.made{font:600 13px/1.3 var(--font-ui);color:#6b6890}
 .sheet-name span:last-child{font:900 clamp(20px,3vw,28px)/1.1 var(--font-display);overflow-wrap:anywhere}
 .sheet-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .save{font:700 13px var(--font-ui);padding:6px 11px;border-radius:999px;white-space:nowrap;background:#e8faf3;color:var(--c3d)}
@@ -210,7 +219,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   .card-wrap{flex:none;width:min(calc(100% - 248px),calc((100vh - 24px - env(safe-area-inset-bottom)) / 1.21));
     width:min(calc(100% - 248px),calc((100dvh - 24px - env(safe-area-inset-bottom)) / 1.21))}
 }
-@media (prefers-reduced-motion:reduce){body{animation:none}}
+@media (prefers-reduced-motion:reduce){body,body::before{animation:none!important}}
 @media print{
   @page{size:A4 portrait;margin:12mm}
   body{background:#fff;animation:none;min-height:0}
@@ -257,6 +266,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
         Fünf in einer Reihe, Spalte oder Diagonale ergeben <b>XINGO!</b> Dein Blatt wird auf diesem Gerät gespeichert.</p>
       <div class="continue" id="continueBox" hidden>
         <span>👋 Weiter mit deinem Blatt <b id="continueName"></b></span>
+        <span class="made" id="continueMade" hidden></span>
         <span class="continue-actions">
           <a class="btn purple small" id="continueLink" href="#start">Öffnen →</a>
           <button class="btn small danger" id="btnDelete" type="button">🗑️ Löschen</button>
@@ -281,7 +291,10 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   <section class="view" id="vSheet" hidden>
     <div class="sheet-col">
       <div class="panel sheet-bar">
-        <h1 class="sheet-name"><span class="lbl" id="sheetLbl">Blatt von</span><span id="sheetName"></span></h1>
+        <div class="sheet-head">
+          <h1 class="sheet-name"><span class="lbl" id="sheetLbl">Blatt von</span><span id="sheetName"></span></h1>
+          <span class="made" id="sheetMade" hidden></span>
+        </div>
         <div class="sheet-actions">
           <span class="save" id="saveState"></span>
           <span class="sheet-actions" id="ownActions">
@@ -546,11 +559,16 @@ function ownSheet() {
   if (!p || p.fp !== sp.fp || !decodeSeed(b.seed, sp.master)) return null;
   const marks = new Set((Array.isArray(b.marks) ? b.marks : []).filter(x => Number.isInteger(x) && x >= 0 && x < 25));
   marks.add(JOKER_POS);
-  return { seed: b.seed, name: b.name, marks };
+  const erstellt = typeof b.erstellt === 'string' && !isNaN(Date.parse(b.erstellt)) ? b.erstellt : null;
+  return { seed: b.seed, name: b.name, marks, erstellt, quelle: b.quelle === 'link' ? 'link' : null };
 }
 /** Eigenes Blatt speichern; false, wenn der Browser nichts in localStorage ablegen darf */
 function saveOwn(b) {
-  const o = { seed: b.seed, name: b.name, marks: [...b.marks].sort((x, y) => x - y), zeit: new Date().toISOString() };
+  // erstellt/quelle bleiben beim selben Blatt erhalten (zeit = letzte Änderung). Blätter von vor dieser
+  // Angabe bekommen keine nachträgliche Zeit, sonst stünde dort ein falsches Datum.
+  const alt = lsGet('bingo.blatt', null) || S.ownMem, gleich = !!alt && alt.seed === b.seed, jetzt = new Date().toISOString();
+  const o = { seed: b.seed, name: b.name, marks: [...b.marks].sort((x, y) => x - y), zeit: jetzt,
+    erstellt: gleich ? alt.erstellt || null : jetzt, quelle: gleich ? alt.quelle || null : b.quelle || null };
   S.ownMem = o;
   return lsSet('bingo.blatt', o);
 }
@@ -574,6 +592,7 @@ function show(id, title) {
   VIEWS.forEach(v => { $('#' + v).hidden = v !== id; });
   S.view = id;
   $('.topbar').hidden = id !== 'vSheet'; // Kopfzeile nur auf dem Blatt
+  document.body.dataset.view = id;        // für ansichtsabhängiges Design (Streifen auf der Startseite)
   document.title = title ? `${title} · XINGO` : 'XINGO';
 }
 function showMsg(html, retry, home) {
@@ -619,6 +638,7 @@ function renderStart() {
   $('#newForm').hidden = $('#otherBox').hidden = sp.beendet;
   $('#continueBox').hidden = !own;
   if (own) { $('#continueName').textContent = own.name; $('#continueLink').href = '#' + sheetHash(own); }
+  showMade($('#continueMade'), own);
 }
 /** Eigenes Blatt nach Rückfrage von diesem Gerät löschen */
 function deleteOwn() {
@@ -631,6 +651,18 @@ function deleteOwn() {
   if (S.blatt && S.blatt.seed === own.seed) { S.blatt = null; S.card = null; }
   renderStart();
   toast('Dein Blatt wurde von diesem Gerät gelöscht.');
+}
+/** „Erstellt am Di., 8. Dez. 2026 um 14:05 Uhr“ bzw. „Übernommen am …“; '' wenn unbekannt */
+function madeText(own) {
+  if (!own || !own.erstellt) return '';
+  const d = new Date(own.erstellt);
+  const tag = d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const zeit = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  return `🕒 ${own.quelle === 'link' ? 'Übernommen' : 'Erstellt'} am ${tag} um ${zeit} Uhr`;
+}
+function showMade(el, own) {
+  const t = madeText(own);
+  el.textContent = t; el.hidden = !t;
 }
 function createSheet(e) {
   e.preventDefault();
@@ -717,6 +749,7 @@ function updateSheetBar() {
   st.className = 'save ' + (ende || !own ? 'view' : S.saveOk ? 'ok' : 'err');
   $('#ownActions').hidden = !own;
   $('#viewActions').hidden = own || ende;
+  showMade($('#sheetMade'), own ? ownSheet() : null);
 }
 /** Stempel speichern: sofort in localStorage und in der Adresse */
 function storeMarks() {
@@ -730,6 +763,7 @@ function adoptSheet() {
   if (own && own.seed !== S.blatt.seed && !confirm(`Auf diesem Gerät gibt es schon das Blatt von „${own.name}“.\n\n`
     + `Durch das Blatt von „${S.blatt.name}“ ersetzen? Das alte ist dann weg, außer du hast dir seinen Link gespeichert.`)) return;
   S.blatt.own = true;
+  S.blatt.quelle = 'link'; // Zeit der Übernahme, die Erstellzeit kennt der Link nicht
   storeMarks();
   toast('Das Blatt gehört jetzt zu diesem Gerät. Du kannst stempeln.');
 }

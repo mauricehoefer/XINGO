@@ -90,7 +90,7 @@ Beim Anlegen zieht die Seite mit `makeCard(fp, randomPick(pool, SLOTS), master)`
 
 | Schlüssel | Inhalt |
 |---|---|
-| `localStorage bingo.blatt` | eigenes Blatt `{seed, name, marks:[…], zeit}`, eins je Gerät (altes Feld `runde` wird ignoriert) |
+| `localStorage bingo.blatt` | eigenes Blatt `{seed, name, marks:[…], zeit, erstellt, quelle}`, eins je Gerät (altes Feld `runde` wird ignoriert). `zeit` = letzte Änderung, `erstellt` = Anlegen bzw. Übernehmen (bleibt beim selben Seed erhalten, `null` bei Blättern von vor dieser Angabe), `quelle: 'link'` = übernommen |
 
 Die Schlüssel heißen weiter `bingo.*`: Umbenennen würde gespeicherte Blätter verlieren.
 `bingo.pending`, `sessionStorage bingo.admin` und ein altes `bingo.blatt` mit `id` (Server-Version) werden beim Start gelöscht.
