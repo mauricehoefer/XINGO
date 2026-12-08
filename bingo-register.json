@@ -1,0 +1,112 @@
+{
+ "version": 1,
+ "listen": {
+  "CEG53": [
+   "Kategorie 1",
+   "Kategorie 10",
+   "Kategorie 11",
+   "Kategorie 12",
+   "Kategorie 13",
+   "Kategorie 14",
+   "Kategorie 15",
+   "Kategorie 16",
+   "Kategorie 17",
+   "Kategorie 18",
+   "Kategorie 19",
+   "Kategorie 2",
+   "Kategorie 20",
+   "Kategorie 21",
+   "Kategorie 22",
+   "Kategorie 23",
+   "Kategorie 24",
+   "Kategorie 25",
+   "Kategorie 3",
+   "Kategorie 4",
+   "Kategorie 5",
+   "Kategorie 6",
+   "Kategorie 7",
+   "Kategorie 8",
+   "Kategorie 9"
+  ]
+ },
+ "karten": {
+  "CEG53-1J9NKE9YZX4VAIB5X": {
+   "h": "1fq4slvcvafqb7oqs8nm0",
+   "art": "wurf",
+   "zeit": "2026-12-07 14:20:44"
+  },
+  "CEG53-0EUNMH0JM0Y7RVO5I": {
+   "h": "28kv7ue5m2f1ecuv2g4rh2",
+   "art": "wurf",
+   "zeit": "2026-12-07 14:20:48"
+  },
+  "CEG53-1I60GJ01JR7ASWE66": {
+   "h": "a8gxd8u77c1gg3ka4qa9v",
+   "art": "wurf",
+   "zeit": "2026-12-07 14:20:51"
+  },
+  "CEG53-1L3DZQE0E2PIFGRYZ": {
+   "h": "242t9wkhfijshu90fylai",
+   "art": "wurf",
+   "zeit": "2026-12-07 14:20:53"
+  },
+  "CEG53-00HJHCIMM0HE7AINV": {
+   "h": "25ppdc9ntc4u4rc6vpk9z",
+   "art": "wurf",
+   "zeit": "2026-12-07 14:21:07"
+  },
+  "CEG53-0GLW8CSN4RRGZCPMO": {
+   "h": "e6fk5tyro11mwlx12kbwz",
+   "art": "wurf",
+   "zeit": "2026-12-07 14:21:43"
+  },
+  "CEG53-0IF5CEZGZIOYA1YRX": {
+   "h": "2awvarmph7p52r405opuv",
+   "art": "wurf",
+   "zeit": "2026-12-07 14:21:45"
+  },
+  "CEG53-0U7N8JJGI0JYYUSJF": {
+   "h": "15hn2s8tan41olwfob6nde",
+   "art": "wurf",
+   "zeit": "2026-12-07 14:21:46"
+  },
+  "CEG53-0ZFRSFTYNPTGGLE4K": {
+   "h": "11tij6z4onmwwvhrgbkt",
+   "art": "wurf",
+   "zeit": "2026-12-07 14:21:47"
+  },
+  "CEG53-0MALNSD0B8QAUXAB5": {
+   "h": "1iuko18t0u41896pozd012",
+   "art": "export",
+   "zeit": "2026-12-07 14:22:44",
+   "ordner": "exporte/2026-12-07_14-22-43"
+  },
+  "CEG53-1MYA5S8Y40FVHQYOO": {
+   "h": "11lpjbf43qzgjmhiq82bw",
+   "art": "export",
+   "zeit": "2026-12-07 14:22:44",
+   "ordner": "exporte/2026-12-07_14-22-43"
+  },
+  "CEG53-1S2XX55BIO2R02W8O": {
+   "h": "ebrzvxn5olj2i4ys0n9r",
+   "art": "export",
+   "zeit": "2026-12-07 14:22:45",
+   "ordner": "exporte/2026-12-07_14-22-43"
+  },
+  "CEG53-1MNFWP4I9GDI7MCJ0": {
+   "h": "kzdmcty34v1sj1osc10k",
+   "art": "wurf",
+   "zeit": "2026-12-07 14:23:44"
+  },
+  "CEG53-02PV14YCS00P7T87X": {
+   "h": "fxo9gwm7itcwgvs52gq4",
+   "art": "wurf",
+   "zeit": "2026-12-07 14:23:46"
+  },
+  "CEG53-13K2UBY6510ZEZ6JB": {
+   "h": "145lqqfx05u27o74n6ghn2",
+   "art": "wurf",
+   "zeit": "2026-12-07 14:25:55"
+  }
+ }
+}
