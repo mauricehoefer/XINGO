@@ -1,152 +1,133 @@
-# Bingo-Kartengenerator
+# XINGO · Begriffe-Bingo in Runden
 
 ## Idee
 
-Ein Generator für **5×5-Bingokarten mit Begriffen statt Zahlen** (Buzzword- oder Kategorien-Bingo).
-Die Begriffe stehen in einer einfachen Textdatei (`kategorie.txt`). Die App würfelt daraus Karten:
-24 Felder mit Kategorien und in der Mitte der **JOKER**.
+Bingo mit **5×5-Karten aus Begriffen** (24 Kategorien + **JOKER** in der Mitte), gespielt in **Runden** über GitHub Pages
+(`https://mauricehoefer.github.io/XINGO/`).
 
-Kernideen:
-
-- **Jede Karte hat einen Seed**, der sie eindeutig beschreibt (z. B. `CEG53-0MALNSD0B8QAUXAB5`).
-  Aus dem Seed lässt sich die Karte jederzeit exakt wiederherstellen. Die Zuordnung Seed ↔ Karte ist eineindeutig.
-- **Keine Karte wird doppelt vergeben.** Jede gewürfelte oder exportierte Karte kommt ins **Register**.
-  Neue Karten werden nur gezogen, wenn ihr Inhalt dort noch nicht vorkommt.
-- **Versionierung über die Kategorienliste:** Der erste Teil des Seeds ist ein Fingerprint der `kategorie.txt`.
-  Ändert sich die Liste, entsteht eine neue Version. Alte Seeds bleiben über das Register ladbar.
-- **Export** vieler neuer Karten als eigenständige HTML-Dateien (anklickbar, druckbar) oder als PNG.
-- **Keine Abhängigkeiten, kein Build, kein Server:** eine einzige HTML-Datei, die man direkt im Browser öffnet.
+- **Startseite:** Name eingeben → neues Blatt (neue Karte mit eigenem Seed) **oder** ein bestehendes Blatt per Name wählen.
+- **Mitspielende** stempeln ihr Blatt. Die Stempel werden gespeichert. Kein Neu-Würfeln, kein Export.
+- **Admin** (Passwort, nur im Worker gespeichert) pflegt die Kategorien. Änderungen gelten **erst ab der nächsten Runde**.
+  *Neue Runde starten* = Runde vorbei: alle Blätter und Stempel werden gelöscht, Namen sind wieder frei.
+- **Alle Daten liegen im Repo** (Branch `data`). Geschrieben wird nur über einen **Cloudflare Worker**, der den GitHub-Token hält.
+- Innerhalb einer Runde gibt es keine zwei Blätter mit gleichem Namen (ohne Groß/Klein) oder gleichem Karteninhalt.
 
 ## Dateien
 
 ```
-test/
-├── bingo.html            # die komplette App: HTML, CSS und JS in einer Datei
-├── kategorie.txt         # Eingabe: eine Kategorie pro Zeile (mindestens 24)
-├── bingo-register.json   # wird von der App geschrieben: alle jemals vergebenen Karten
-└── exporte/
-    └── JJJJ-MM-TT_hh-mm-ss[_N]/     # ein Ordner pro Export-Lauf
-        ├── <SEED>.html | <SEED>.png # eine Karte pro Datei, Dateiname = Seed
-        └── seeds.txt                # Kopfzeile + Liste der Seeds dieses Laufs
+main (wird von GitHub Pages ausgeliefert)
+├── index.html          # die komplette Seite: HTML, CSS und JS in einer Datei
+├── worker/
+│   ├── worker.js       # Cloudflare Worker "xingo-api", ohne Abhängigkeiten
+│   └── wrangler.toml   # Name, REPO, BRANCH, ALLOWED_ORIGINS (Secrets NICHT hier)
+├── .nojekyll           # Pages ohne Jekyll ausliefern
+└── README.md           # Spielanleitung + Einrichtung
+
+data (verwaister Branch, wird nur vom Worker beschrieben)
+├── kategorie.txt       # Kategorien für die NÄCHSTE Runde
+├── runde.json          # laufende Runde + Blätter-Index
+├── stempel/<id>.json   # Stempel je Blatt
+└── LIESMICH.md
 ```
 
-`bingo-register.json` und `exporte/` werden **von der App erzeugt**. Nicht von Hand bearbeiten.
-Ausnahme: Register-Dateien zusammenführen geht über „📥 laden“ in der App.
+Das Admin-Passwort und der Token stehen **nirgends im Repo** (Repo und Pages sind öffentlich).
+Sie sind Worker-Secrets (`ADMIN_PASSWORT`, `GITHUB_TOKEN`), lokal in `worker/.dev.vars` (gitignored).
 
-## Bedienung (Kurzfassung)
+## Datenformat (Branch `data`)
 
-1. `bingo.html` in Chrome oder Edge öffnen und „📁 Ordner verbinden“ wählen (der Ordner mit `kategorie.txt`).
-   Andere Browser: „📄 txt laden“ oder die Datei per Drag & Drop hineinziehen. Der Export kommt dann als ZIP-Download.
-2. **Würfeln** (Button oder Leertaste) erzeugt eine neue, noch nie vergebene Karte.
-3. In der rechten Spalte lassen sich Kategorien abwählen. Gezogen wird nur aus der Auswahl.
-4. Felder anklicken setzt einen Stempel. Eine volle Reihe, Spalte oder Diagonale zeigt „BINGO!“ mit Konfetti.
-5. Über das Seed-Feld lässt sich eine bestimmte Karte wieder laden.
-6. **Export:** Anzahl und Format (HTML/PNG) wählen. Die Dateien landen in `exporte/<Zeitstempel>/` oder in einem ZIP.
+```json
+// runde.json
+{ "version": 1, "runde": 3, "start": "2026-12-08T10:00:00Z", "fp": "CEG53", "master": ["sortierte", "Masterliste"],
+  "blaetter": { "<id>": { "name": "Anna", "seed": "CEG53-…", "h": "<contentHash>", "zeit": "…" } } }
+// stempel/<id>.json
+{ "marks": [0, 6, 12], "zeit": "…" }
+```
 
-## Aufbau von `bingo.html`
+- `master`/`fp` werden beim Rundenstart eingefroren. Seeds einer Runde bleiben dekodierbar, auch wenn `kategorie.txt` schon geändert ist.
+- `id` = 8 Zeichen `[a-z0-9]`, vom Worker zufällig vergeben. Der Name ist nur ein Wert, kein Dateiname.
+- Eine Stempel-Datei je Blatt, damit gleichzeitiges Stempeln verschiedener Personen nicht dieselbe Datei trifft.
+
+## Worker-API (`worker/worker.js`)
+
+| Route | Wer | Wirkung |
+|---|---|---|
+| `GET /zustand` | alle | Runde, Start, `fp`, `master`, Blätter `{id, name, h, zeit}` |
+| `GET /blatt/:id` | alle | Blatt inkl. `master`, `seed`, `marks`; `410`, wenn es nicht (mehr) existiert |
+| `POST /blatt` `{runde, name, seed, h}` | alle | Blatt anlegen. `409 name` (mit `id`) / `409 karte` / `410 runde` |
+| `PUT /blatt/:id/stempel` `{runde, marks}` | alle | Stempel speichern (gleiche Stempel → kein Commit) |
+| `POST /admin/login` | Admin | Passwort prüfen |
+| `GET` / `PUT /admin/kategorien` `{text}` | Admin | `kategorie.txt` lesen/schreiben |
+| `POST /admin/neue-runde` `{text, fp, master}` | Admin | **ein** Commit (Git-Data-API): `runde.json` neu, `kategorie.txt`, alle `stempel/*` löschen. Legt den Branch an, falls er fehlt |
+
+- Admin-Routen erwarten den Header `X-Admin-Passwort` (URL-kodiert). Vergleich in konstanter Zeit.
+- Fehler kommen als `{ fehler: "<code>", meldung: "<deutscher Text>" }`. Die Seite zeigt `meldung` an.
+- Schreiben = Lesen-Ändern-Schreiben mit `sha`. Bei `409`/`422` (jemand war schneller, auch auf anderen Dateien desselben Branches)
+  wiederholt `mitWiederholung()` mit zufälliger Wartezeit. Danach `503 beschaeftigt`; die Seite versucht es dann selbst erneut.
+- Die **Seed-Mathematik steckt nur in `index.html`**. Der Worker prüft Format, Fingerprint und Eindeutigkeit, dekodiert aber nicht.
+  `normName()` im Worker entspricht `normCat()` in der Seite.
+- CORS nur für `ALLOWED_ORIGINS`. Neue Origins (z. B. eigene Domain) dort eintragen.
+
+## Aufbau von `index.html`
 
 | Bereich | Inhalt |
 |---|---|
-| `<style id="cardCss">` | **Karten-Design.** Wird 1:1 in jede exportierte HTML-Karte kopiert. Größen in `cqw`, damit die Karte mit ihrer Breite skaliert. |
-| zweites `<style>` | App-Design: Layout, Panels, Dialog, Toast, Druckansicht |
-| Markup | Kopfzeile, Startbildschirm (`#empty`), linke Spalte (Würfel, Seed, Statistik), Karte (`#stage`), rechte Spalte (Kategorien, Register), Export-Dialog |
+| `<style id="cardCss">` | **Karten-Design**, Größen in `cqw`, skaliert mit der Kartenbreite |
+| zweites `<style>` | App-Design: Kopfzeile, Startseite, Blatt, Admin, Toast, Handy-Layout (`max-width:640px`) |
+| Markup | Kopfzeile, Ansichten `#vMsg` (Laden/Fehler), `#vStart`, `#vSheet`, `#vAdmin` |
+| `// @@API-URL` | Adresse des Workers. Auf `localhost`/`127.0.0.1` automatisch `http://<host>:8787` |
 | `// @@SEED-START … @@SEED-END` | Seed-Mathematik: Parsen, Masterliste, Fingerprint, Rang/Unrang, Inhalts-Hash, Zufall |
-| `// @@ZIP-START … @@ZIP-END` | Minimaler ZIP-Writer (ohne Kompression, mit CRC32) für den Export ohne Ordnerzugriff |
-| Zustand `S` | Kategorien, Masterliste, Fingerprint, aktuelle Karte, Markierungen, Ordner-Handle |
-| Register | `REG` / `REG_H`, laden, zusammenführen, hinzufügen, speichern |
-| Ordnerzugriff | File System Access API. Das Ordner-Handle wird in IndexedDB gespeichert. |
-| Darstellung | `cardMarkup()` (gleiches Markup für App und Export), automatische Schriftgröße `fitFor()` |
-| Export | `cardHtmlDoc()`, `drawCardCanvas()` (PNG), `runExport()` |
-| Start | `bindEvents()`, `init()` |
+| Zustand `S` | Runde (`zustand`), offenes Blatt, Karte, Stempel, Admin-Passwort (sessionStorage) |
+| `api()` | `fetch` zum Worker, wirft `ApiError` mit `status`, `code`, deutscher Meldung |
+| Ansichten | `route()` per Hash: `#start` (Standard), `#blatt/<id>`, `#admin`. `S.nav` verwirft verspätete Antworten |
+| Blatt | `openSheet()`, `cardMarkup()`, `fitFor()`, `evalWins()`, Konfetti |
+| Stempel speichern | `queueMarks()` → `localStorage bingo.pending` → `saveNow()` nach 1,5 s Ruhe; Retry 5/15/30 s, bei `503` nach 2–6 s |
+| Admin | `openAdmin()`, `renderKatInfo()` (Zähler, Duplikate, Unterschied zur laufenden Runde), `saveKat()`, `newRound()` |
 
-Die Marker `@@…-START/END` grenzen in sich geschlossene Blöcke ab. Sie bleiben stehen.
+Die Marker `@@…` bleiben stehen.
 
 ## Wie die Seeds funktionieren (die wichtigste Logik)
 
 1. **Einlesen** (`parseCategories`): Leerzeilen und Zeilen mit `#` am Anfang werden ignoriert, Leerraum wird normalisiert (NFC).
-   Duplikate (ohne Groß-/Kleinschreibung) fallen weg. Die Kodierung wird erkannt: UTF-8, UTF-16 oder Windows-1252.
+   Duplikate (ohne Groß-/Kleinschreibung) fallen weg.
 2. **Masterliste** (`buildMaster`): Die Kategorien werden **nach Code-Units sortiert** (nicht `localeCompare`).
-   So ist das Ergebnis in jedem Browser und jeder Sprache gleich. Die Reihenfolge in der txt spielt deshalb keine Rolle.
-3. **Fingerprint** (`fingerprint`): `cyrb53(master.join('\n'))`, in Base36 umgerechnet, die letzten 5 Zeichen, groß geschrieben → z. B. `CEG53`.
-4. **Karte** = eine *geordnete* Auswahl von 24 Indizes aus der Masterliste (n Einträge).
-   Es gibt n·(n−1)·…·(n−23) mögliche Karten (`fallingFactorial`).
-5. **Rang** (`rankPerm`): Die Anordnung wird als Zahl im gemischten Stellenwertsystem kodiert (Lehmer-Code).
-   Die Zahl wird als BigInt berechnet, in Base36 umgewandelt und auf eine feste Länge (`rankLength(n, 24)`) mit Nullen aufgefüllt.
-   `unrankPerm` ist die Umkehrfunktion.
-6. **Seed** = `<Fingerprint>-<Rang>`. Beim Einlesen (`parseSeed`) ist Groß-/Kleinschreibung egal.
-   Leerzeichen und eine Endung `.html`/`.png` werden entfernt. Man kann also einen Dateinamen direkt einfügen.
-7. **Position auf der Karte:** `texts[0..23]` füllen die Felder 0–24 der Reihe nach und überspringen Feld 12 (`JOKER_POS`).
-   Zuordnung: `p < 12 ? p : p - 1`.
+   So ist das Ergebnis in jedem Browser und jeder Sprache gleich.
+3. **Fingerprint** (`fingerprint`): `cyrb53(master.join('\n'))`, Base36, die letzten 5 Zeichen, groß → z. B. `CEG53`.
+4. **Karte** = eine *geordnete* Auswahl von 24 Indizes aus der Masterliste (n Einträge), `fallingFactorial(n, 24)` Möglichkeiten.
+5. **Rang** (`rankPerm`): Lehmer-Code als BigInt, Base36, mit Nullen auf `rankLength(n, 24)` aufgefüllt. `unrankPerm` ist die Umkehrung.
+6. **Seed** = `<Fingerprint>-<Rang>`. `parseSeed` ignoriert Groß-/Kleinschreibung, Leerzeichen und eine Endung `.html`/`.png`.
+7. **Position auf der Karte:** `texts[0..23]` füllen die Felder 0–24 der Reihe nach und überspringen Feld 12 (`JOKER_POS`):
+   `p < 12 ? p : p - 1`.
 
-Die **Auswahl** in der rechten Spalte schränkt nur ein, aus welchen Kategorien *gezogen* wird.
-Der Seed bezieht sich immer auf die vollständige Masterliste. Eine Karte bleibt also gültig, egal was gerade ausgewählt ist.
-
-## Register (Duplikatschutz)
-
-Das Register wird an zwei Orten gespeichert:
-
-- im `localStorage` unter `bingo.register.v1`
-- als `bingo-register.json` im verbundenen Ordner (verzögert um 300 ms, Schreibvorgänge laufen nacheinander über `regChain`)
-
-Aufbau:
-
-```json
-{
-  "version": 1,
-  "listen": { "<FP>": ["sortierte", "Masterliste", "…"] },
-  "karten": { "<SEED>": { "h": "<Inhalts-Hash>", "art": "wurf|export", "zeit": "JJJJ-MM-TT hh:mm:ss", "ordner": "exporte/…" } }
-}
-```
-
-- `listen` hält die Masterliste jeder Version fest. Ohne diesen Eintrag lassen sich Seeds alter Versionen nicht mehr dekodieren.
-- `h` (`contentHash`) wird aus dem Kartentext berechnet, nicht aus dem Seed. Die Duplikatprüfung erkennt deshalb
-  gleiche Karten auch über verschiedene Versionen der txt hinweg.
-- Jeder Wurf wird registriert, auch der, der nach dem Laden einer Liste automatisch entsteht. Exporte werden mit `art: "export"` eingetragen.
-- Zusammenführen (`regMerge`): Unbekannte Seeds kommen hinzu, `export` hat Vorrang vor `wurf`, unbekannte `listen` werden übernommen.
-- `newUniqueCard()` versucht bis zu 10 000 Zufallsziehungen (crypto-Zufall, partieller Fisher-Yates).
+Beim Anlegen zieht die Seite mit `newUniqueCard(fp, master, used)` aus der **ganzen** Masterliste der Runde,
+bis der `contentHash` in der Runde noch nicht vorkommt. Der Worker prüft das noch einmal atomar.
 
 ## Weitere Speicherorte im Browser
 
 | Schlüssel | Inhalt |
 |---|---|
-| `localStorage bingo.cats` | zuletzt geladene Kategorien und ihre Herkunft |
-| `localStorage bingo.deselected` | abgewählte Kategorien (`catKey`) |
-| `localStorage bingo.last` | Seed der zuletzt angezeigten Karte |
-| `localStorage bingo.marks` | Stempel je Seed (höchstens 40 Karten) |
-| IndexedDB `bingo-generator` / `kv` / `dir` | Ordner-Handle, damit die App nach einem Neustart wieder verbinden kann |
-
-Ist der Ordner verbunden, liest die App `kategorie.txt` neu ein, sobald das Fenster wieder den Fokus bekommt
-und die Datei sich geändert hat (`lastModified`).
-
-## Export
-
-- **HTML:** `cardHtmlDoc()` baut eine eigenständige Datei aus dem Inhalt von `#cardCss`, `EXPORT_CSS`, `cardMarkup()`
-  und `exportCardScript.toString()`. Diese Datei kann man stempeln, Bingo erkennen lassen und drucken (A4).
-- **PNG:** `drawCardCanvas()` zeichnet die Karte **unabhängig vom CSS** direkt auf ein Canvas (1200 px breit).
-- **Ziel:** Mit verbundenem Ordner landen die Dateien in `exporte/<Zeitstempel>/`, sonst in `bingo-export_<Zeitstempel>.zip`.
-  Das ZIP enthält auch `seeds.txt` und eine Kopie des Registers.
-- Pro Lauf sind höchstens 1000 Karten möglich. Exportiert werden nur Karten, die noch nicht im Register stehen
-  und auch innerhalb des Laufs nicht doppelt vorkommen.
+| `localStorage bingo.blatt` | zuletzt geöffnetes Blatt `{runde, id, name}` → „Weiter mit …“ auf der Startseite |
+| `localStorage bingo.pending` | noch nicht gesendete Stempel `{"<runde>/<id>": [marks]}` |
+| `sessionStorage bingo.admin` | Admin-Passwort für die laufende Sitzung |
 
 ## Regeln für Änderungen
 
-- **Seed-Kompatibilität nicht brechen.** Die folgenden Teile bestimmen jeden bisher vergebenen Seed:
-  - Sortierung der Masterliste
-  - `normCat`/`catKey`
-  - `cyrb53`
-  - Fingerprint-Länge und -Format
-  - Rang-Kodierung
-  - `SLOTS = 24`
-  - `JOKER_POS = 12`
+- **Seed-Kompatibilität nicht brechen.** Diese Teile bestimmen jeden Seed:
+  Sortierung der Masterliste, `normCat`/`catKey`, `cyrb53`, Fingerprint-Länge und -Format, Rang-Kodierung, `SLOTS = 24`, `JOKER_POS = 12`.
+  Laufende Runden speichern Seeds. Eine Änderung braucht ein neues Seed-Format und eine neue `runde.json`-Version.
+- **`contentHash` nicht ändern.** Sonst greift die Duplikatprüfung innerhalb einer Runde nicht mehr.
+- **Grenzen an beiden Stellen gleich halten:** `NAME_MAX`, `KAT_MAX_LEN`, `MASTER_MAX` stehen in `index.html` und `worker/worker.js`.
+- **Format von `runde.json`/`stempel/*.json` nur abwärtskompatibel erweitern.** Eine laufende Runde muss nach einem Deploy weiter lesbar sein.
+- **Keine Geheimnisse ins Repo.** Passwort und Token nur als Worker-Secrets bzw. in `worker/.dev.vars`.
+- **Schreibzugriffe sparsam halten:** GitHub erlaubt ca. 80 schreibende Aufrufe pro Minute und 500 pro Stunde. Stempel bleiben gebündelt.
+  Neue Funktionen nicht pro Klick committen lassen.
+- **Cloudflare-Free-Plan:** höchstens 50 Subrequests pro Anfrage. Deshalb sind die Versuche in `mitWiederholung` begrenzt,
+  und es gibt keine Schleifen über alle Stempel-Dateien.
+- **Einzeldatei beibehalten:** `index.html` ohne externe Bibliotheken, CDN-Links oder Build-Schritt. Der Worker ebenfalls ohne Abhängigkeiten.
+- **Sprache:** Oberfläche, Fehlermeldungen, Commit-Nachrichten des Workers und Code-Kommentare sind auf Deutsch.
 
-  Wer hier etwas ändert, macht alle Seeds und das Register ungültig. Wenn eine Änderung unumgänglich ist,
-  braucht sie ein neues Seed-Format und eine neue Register-Version.
-- **`contentHash` nicht ändern.** Sonst erkennt die Duplikatprüfung bestehende Karten nicht mehr.
-- **Das Register-Format bleibt abwärtskompatibel.** `regMerge` muss alte Dateien weiterhin einlesen können.
-- **Design-Änderungen an der Karte an zwei Stellen nachziehen:** in `#cardCss` (App und HTML-Export) und in `drawCardCanvas()` (PNG).
-  Farben stehen dort doppelt (`COLS`, `RAINBOW`).
-- **`exportCardScript` muss in sich geschlossen bleiben.** Die Funktion wird als Quelltext in die Exportdateien kopiert.
-  Sie darf deshalb keine Variablen oder Hilfsfunktionen von außen verwenden und ist bewusst im ES5-Stil geschrieben.
-- **Einzeldatei beibehalten:** keine externen Bibliotheken, keine CDN-Links, kein Build-Schritt.
-- **Sprache:** Oberfläche, Code-Kommentare und Meldungen sind auf Deutsch.
-- Ordnerzugriff gibt es nur in Chrome/Edge (`showDirectoryPicker`). Der Weg ohne Ordner (Dateiauswahl und ZIP) muss weiter funktionieren.
+## Testen
+
+- **Lokal mit echtem GitHub:** `cd worker && npx wrangler dev` (Zugangsdaten in `.dev.vars`, am besten `BRANCH=data-test`),
+  dazu `python3 -m http.server 8000` im Hauptordner → `http://localhost:8000`.
+- **Ohne Zugangsdaten:** `worker.js` lässt sich in Node (≥ 18) importieren. `globalThis.fetch` für `api.github.com` durch einen
+  In-Memory-Nachbau der Contents- und Git-Data-Endpunkte ersetzen und `worker.fetch(new Request(…), env)` aufrufen.

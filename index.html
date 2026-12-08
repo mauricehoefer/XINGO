@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BINGO</title>
+
+<!-- ===== Karten-Design ===== -->
+<style id="cardCss">
+:root{
+  --c0:#ff006e; --c0s:#ffe3ef; --c0d:#b8004f;
+  --c1:#fb5607; --c1s:#ffe8db; --c1d:#b33a00;
+  --c2:#ffbe0b; --c2s:#fff3cc; --c2d:#a87800;
+  --c3:#06d6a0; --c3s:#d6faef; --c3d:#028a67;
+  --c4:#3a86ff; --c4s:#e0ecff; --c4d:#1a56c0;
+  --purple:#8338ec;
+  --ink:#1d1b3a;
+  --font-display:"Segoe UI Black","Arial Rounded MT Bold","Arial Black",system-ui,sans-serif;
+  --font-ui:"Segoe UI","Arial Rounded MT Bold",system-ui,-apple-system,Roboto,Arial,sans-serif;
+}
+.c0{--c:var(--c0);--cs:var(--c0s);--cd:var(--c0d)}
+.c1{--c:var(--c1);--cs:var(--c1s);--cd:var(--c1d)}
+.c2{--c:var(--c2);--cs:var(--c2s);--cd:var(--c2d)}
+.c3{--c:var(--c3);--cs:var(--c3s);--cd:var(--c3d)}
+.c4{--c:var(--c4);--cs:var(--c4s);--cd:var(--c4d)}
+
+/* .card ist der Größen-Container; alles darin skaliert mit der Kartenbreite (cqw) */
+.card{container-type:inline-size;width:100%}
+.card-in{position:relative;box-sizing:border-box;border-radius:5cqw;padding:3cqw;border:1.4cqw solid transparent;
+  background:linear-gradient(#fff,#fff) padding-box,linear-gradient(120deg,var(--c0),var(--c1),var(--c2),var(--c3),var(--c4)) border-box;
+  box-shadow:0 2cqw 5cqw rgba(29,27,58,.35)}
+.card-head,.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:1.6cqw}
+.card-head{margin-bottom:2cqw}
+.ball{justify-self:center;width:84%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
+  font:900 7.2cqw/1 var(--font-display);color:var(--cd);
+  background:
+    radial-gradient(18% 10% at 24% 22%,rgba(255,255,255,.85),transparent 70%),
+    radial-gradient(circle closest-side,#fff 0 60%,transparent 62%),
+    radial-gradient(circle at 38% 32%,var(--c) 0 50%,var(--cd) 100%);
+  box-shadow:0 .7cqw 1.4cqw rgba(0,0,0,.22),inset -.6cqw -.9cqw 0 rgba(0,0,0,.12)}
+.cell{all:unset;box-sizing:border-box;position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+  text-align:center;padding:1cqw;border-radius:2.4cqw;background:var(--cs);border:.55cqw solid var(--c);
+  color:var(--ink);font:700 3cqw/1.12 var(--font-ui);cursor:pointer;overflow:hidden;
+  transition:transform .12s;-webkit-tap-highlight-color:transparent}
+.cell:hover{transform:translateY(-.3cqw)}
+.cell:active{transform:scale(.96)}
+.cell:focus-visible{outline:.6cqw solid var(--ink);outline-offset:.3cqw}
+.cell .txt{display:block;width:100%;overflow-wrap:normal;word-break:normal;hyphens:manual;position:relative;z-index:1}
+.cell .txt.brk{overflow-wrap:anywhere}
+.cell.marked::after{content:"";position:absolute;inset:8%;border-radius:50%;z-index:0;pointer-events:none;
+  background:radial-gradient(circle at 40% 38%,rgba(255,0,110,.40),rgba(131,56,236,.50) 70%,rgba(131,56,236,.62));
+  box-shadow:0 0 0 .35cqw rgba(131,56,236,.30);transform:rotate(-12deg);animation:stamp .28s cubic-bezier(.3,1.6,.5,1)}
+@keyframes stamp{from{transform:scale(1.8) rotate(-30deg);opacity:0}to{transform:scale(1) rotate(-12deg);opacity:1}}
+.cell.joker{flex-direction:column;gap:.3cqw;color:#7a3d00;border-color:#f08a00;
+  background:radial-gradient(circle at 35% 30%,#fffbe0,#ffd60a 50%,#ff9f1c)}
+.cell.joker::after{display:none}
+.joker .star{font-size:6.6cqw;line-height:1;color:#fff;text-shadow:0 .4cqw 0 #e07b00,0 0 1.5cqw rgba(255,255,255,.9)}
+.joker .jtxt{font:900 3.2cqw/1 var(--font-display);letter-spacing:.3cqw}
+.cell.pop{animation:pop .45s backwards cubic-bezier(.3,1.5,.5,1)}
+@keyframes pop{from{transform:rotateY(90deg) scale(.6);opacity:0}}
+.cell.win{border-color:var(--ink);box-shadow:0 0 0 .5cqw #fff,0 0 2.6cqw .4cqw var(--c);animation:winPulse 1.2s ease-in-out infinite}
+@keyframes winPulse{50%{transform:scale(1.05)}}
+.card-seed{margin-top:2.2cqw;text-align:center;font:700 2.1cqw/1 Consolas,"Courier New",ui-monospace,monospace;color:#7a7799;letter-spacing:.15cqw}
+
+#banner{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:40}
+#banner span{font:900 clamp(64px,15vw,210px)/1 var(--font-display);text-align:center;
+  background:linear-gradient(90deg,var(--c0),var(--c1),var(--c2),var(--c3),var(--c4),var(--purple));
+  -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:3px #fff;
+  filter:drop-shadow(0 8px 0 var(--ink)) drop-shadow(0 18px 30px rgba(0,0,0,.35));opacity:0}
+#banner.show span{animation:bannerPop 2.4s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes bannerPop{0%{transform:scale(0) rotate(-20deg);opacity:0}15%{transform:scale(1.1) rotate(-6deg);opacity:1}
+  25%{transform:scale(1) rotate(-6deg);opacity:1}80%{transform:scale(1) rotate(-6deg);opacity:1}100%{transform:scale(1.25) rotate(-6deg);opacity:0}}
+</style>
+
+<!-- ===== App-Design ===== -->
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{min-height:100vh;font-family:var(--font-ui);color:var(--ink);
+  background:linear-gradient(125deg,#ff006e,#fb5607 22%,#ffbe0b 42%,#06d6a0 62%,#3a86ff 80%,#8338ec);
+  background-size:300% 300%;animation:bgshift 40s ease infinite}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:radial-gradient(rgba(255,255,255,.22) 2px,transparent 2.6px);background-size:28px 28px}
+@keyframes bgshift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+
+/* Kopfzeile */
+.topbar{position:relative;z-index:2;display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:12px 22px;
+  background:rgba(29,27,58,.85);backdrop-filter:blur(8px);color:#fff;box-shadow:0 4px 20px rgba(0,0,0,.25)}
+.logo{display:flex;align-items:center;gap:5px;color:inherit;text-decoration:none}
+.lb{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:900 19px/1 var(--font-display);color:var(--cd);
+  background:radial-gradient(circle closest-side,#fff 0 58%,transparent 61%),radial-gradient(circle at 38% 32%,var(--c) 0 50%,var(--cd));
+  box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.lb:nth-child(odd){transform:translateY(-3px) rotate(-8deg)}
+.lb:nth-child(even){transform:translateY(3px) rotate(8deg)}
+.logo .sub{margin-left:10px;font:900 15px/1.1 var(--font-display);letter-spacing:.06em;text-transform:uppercase;opacity:.9}
+.status{flex:1;min-width:140px;font-size:14px;opacity:.92}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+
+/* Buttons */
+.btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:10px 16px;border-radius:999px;font:700 14px/1.1 var(--font-ui);color:var(--ink);background:#fff;
+  box-shadow:0 3px 0 rgba(0,0,0,.22);transition:transform .1s,box-shadow .1s,filter .1s;white-space:nowrap}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.04)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.22)}
+.btn:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none;filter:none}
+.btn.pink{background:var(--c0);color:#fff}
+.btn.purple{background:var(--purple);color:#fff}
+.btn.ghost{background:#f1eefc;box-shadow:none}
+.btn.big{padding:15px 24px;font-size:17px}
+.btn.small{padding:7px 12px;font-size:13px}
+
+/* Layout */
+.wrap{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:20px}
+.view{display:flex;flex-direction:column;align-items:center;gap:16px}
+.panel{background:rgba(255,255,255,.95);border-radius:22px;box-shadow:0 10px 30px rgba(29,27,58,.25);padding:16px 18px}
+.hint{color:#6b6890;font-size:14px}
+.lbl{font:900 11px/1 var(--font-display);text-transform:uppercase;letter-spacing:.12em;color:var(--purple)}
+.text-in{flex:1;min-width:0;font:700 17px var(--font-ui);padding:13px 18px;border-radius:999px;border:3px solid #e4ddff;
+  outline:none;background:#fff;color:var(--ink)}
+.text-in:focus{border-color:var(--purple)}
+
+/* Startseite */
+.start{width:min(100%,720px);text-align:center;padding:30px 26px}
+.start h1{font:900 clamp(26px,4vw,38px)/1.1 var(--font-display);margin:16px 0 6px}
+.round-line{margin:0;font-size:16px}
+.how{font-size:16px;margin:12px auto 0;max-width:560px}
+.empty-balls{display:flex;justify-content:center;gap:10px}
+.empty-balls .lb{width:64px;height:64px;font-size:30px}
+.continue{margin:20px 0 0;padding:12px 16px;border-radius:16px;background:var(--c3s);display:flex;gap:12px;
+  align-items:center;justify-content:center;flex-wrap:wrap;font-weight:700}
+.newform{margin:24px 0 0;display:grid;gap:10px;justify-items:center}
+.newform .row{display:flex;gap:10px;width:100%;max-width:540px;flex-wrap:wrap;justify-content:center}
+.newform .text-in{min-width:220px}
+.sheets{margin-top:28px;padding-top:20px;border-top:2px dashed #e4ddff}
+.sheets h2{margin:0 0 6px;font:900 20px var(--font-display)}
+.sheets > .hint{margin:0 0 14px}
+.search{display:block;width:100%;max-width:320px;margin:0 auto 14px;font:600 14px var(--font-ui);padding:10px 14px;
+  border-radius:999px;border:2px solid #e4ddff;outline:none;background:#fff;color:var(--ink)}
+.search:focus{border-color:var(--purple)}
+.sheet-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.sheet-link{display:inline-block;max-width:100%;padding:9px 16px;border-radius:999px;background:var(--cs);border:2.5px solid var(--c);
+  color:var(--ink);font:700 15px var(--font-ui);text-decoration:none;overflow-wrap:anywhere;transition:transform .1s}
+.sheet-link:hover{transform:translateY(-2px)}
+.sheet-link:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+/* Blatt */
+.sheet-col{width:min(100%,calc((100vh - 210px) / 1.21));min-width:280px;display:flex;flex-direction:column;gap:14px}
+.sheet-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding:12px 18px}
+.sheet-name{margin:0;display:flex;flex-direction:column;gap:5px;min-width:0}
+.sheet-name span:last-child{font:900 clamp(20px,3vw,28px)/1.1 var(--font-display);overflow-wrap:anywhere}
+.save{font:700 13px var(--font-ui);padding:6px 11px;border-radius:999px;white-space:nowrap;background:#e8faf3;color:var(--c3d)}
+.save.wait{background:#fff4cc;color:#8a6200}
+.save.err{background:var(--c0s);color:var(--c0d)}
+.card-wrap{width:100%}
+
+/* Admin */
+.admin{width:min(100%,760px);padding:24px 26px;display:grid;gap:22px}
+.admin h1{margin:0;font:900 28px var(--font-display)}
+.admin p{margin:0}
+.login{display:flex;gap:10px;flex-wrap:wrap}
+.login .text-in{min-width:200px}
+.adm-block{display:grid;gap:10px}
+.adm-block h2{margin:0;font:900 19px var(--font-display)}
+.adm-block .sheet-list{justify-content:flex-start}
+textarea.kat{width:100%;min-height:320px;resize:vertical;font:14px/1.45 Consolas,"Courier New",monospace;padding:12px 14px;
+  border-radius:16px;border:2px solid #e4ddff;outline:none;color:var(--ink);background:#fff}
+textarea.kat:focus{border-color:var(--purple)}
+.kat-info{font-size:14px;color:#5b5880}
+.kat-info .bad{color:var(--c0d);font-weight:800}
+.row-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.dirty{font-weight:700;color:#8a6200;font-size:13px}
+.danger{padding:16px 18px;border-radius:18px;background:var(--c0s)}
+
+/* Meldung */
+.msg{width:min(100%,560px);text-align:center;font-size:17px;padding:28px}
+.msg p{margin:0}
+.msg .btn{margin-top:16px}
+
+/* Toast + Konfetti */
+#toast{position:fixed;left:50%;bottom:24px;z-index:70;max-width:min(560px,92vw);padding:12px 18px;border-radius:14px;
+  background:var(--ink);color:#fff;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35);
+  opacity:0;visibility:hidden;transform:translate(-50%,30px);
+  transition:transform .3s cubic-bezier(.3,1.4,.5,1),opacity .25s,visibility .25s}
+#toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+#toast.err{background:#d00045}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:39}
+
+/* Messkarte für die automatische Schriftgröße (unsichtbar) */
+#measure{position:absolute;left:-10000px;top:0;width:600px;visibility:hidden;pointer-events:none}
+
+@media (max-width:640px){
+  .wrap{padding:12px 10px}
+  .topbar{padding:10px 14px;gap:10px;flex-wrap:nowrap;justify-content:space-between}
+  .lb{width:32px;height:32px;font-size:15px}
+  .logo .sub,.status,.actions .t{display:none}
+  .actions .btn{gap:0;padding:8px 11px;font-size:17px}
+  .start,.admin{padding:22px 16px}
+  .sheet-col{min-width:0}
+}
+@media (prefers-reduced-motion:reduce){body{animation:none}}
+@media print{
+  @page{size:A4 portrait;margin:12mm}
+  body{background:#fff;animation:none;min-height:0}
+  body::before,.topbar,.sheet-bar,#toast,#banner,#confetti{display:none!important}
+  .wrap{padding:0}
+  .sheet-col{width:100%;max-width:186mm;margin:0 auto;min-width:0}
+  .card-in{box-shadow:none}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+
+<div id="measure" class="card" aria-hidden="true"><div class="card-in"><div class="grid"><button class="cell c0" tabindex="-1"><span class="txt"></span></button></div></div></div>
+
+<header class="topbar">
+  <a class="logo" href="#start" aria-label="Bingo – zur Startseite">
+    <span class="lb c0">B</span><span class="lb c1">I</span><span class="lb c2">N</span><span class="lb c3">G</span><span class="lb c4">O</span>
+    <span class="sub">Begriffe-<br>Bingo</span>
+  </a>
+  <div class="status" id="status"></div>
+  <nav class="actions">
+    <a class="btn small" href="#start" id="navStart" aria-label="Startseite"><span aria-hidden="true">🏠</span><span class="t">Start</span></a>
+    <a class="btn small" href="#admin" id="navAdmin" aria-label="Admin"><span aria-hidden="true">🔐</span><span class="t">Admin</span></a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <!-- Meldung (Laden, Fehler, keine Runde) -->
+  <section class="view" id="vMsg">
+    <div class="panel msg"><p id="msgText">Lädt …</p><button class="btn purple" id="msgRetry" hidden>↻ Erneut versuchen</button></div>
+  </section>
+
+  <!-- Startseite -->
+  <section class="view" id="vStart" hidden>
+    <div class="panel start">
+      <div class="empty-balls"><span class="lb c0">B</span><span class="lb c1">I</span><span class="lb c2">N</span><span class="lb c3">G</span><span class="lb c4">O</span></div>
+      <h1>Willkommen beim Bingo!</h1>
+      <p class="round-line" id="roundLine"></p>
+      <p class="how">Gib deinen Namen ein und du bekommst ein eigenes Blatt. Tippe ein Feld an, sobald der Begriff fällt.
+        Fünf in einer Reihe, Spalte oder Diagonale ergeben <b>BINGO!</b></p>
+      <div class="continue" id="continueBox" hidden>
+        <span>👋 Weiter mit deinem Blatt <b id="continueName"></b></span>
+        <a class="btn purple small" id="continueLink" href="#start">Öffnen →</a>
+      </div>
+      <form class="newform" id="newForm" autocomplete="off">
+        <label class="lbl" for="nameIn">Neues Blatt</label>
+        <div class="row">
+          <input class="text-in" id="nameIn" maxlength="30" placeholder="Dein Name …" spellcheck="false" required>
+          <button class="btn purple big" id="btnCreate" type="submit">🎲 Blatt erstellen</button>
+        </div>
+      </form>
+      <div class="sheets">
+        <h2>Bestehende Blätter <span id="sheetCount"></span></h2>
+        <p class="hint">Dein Blatt schon angelegt? Wähle deinen Namen. Die Namen sind für alle sichtbar.</p>
+        <input class="search" id="sheetSearch" type="search" placeholder="🔍 Name suchen …" hidden>
+        <ul class="sheet-list" id="sheetList"></ul>
+        <p class="hint" id="sheetEmpty">In dieser Runde gibt es noch keine Blätter.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Blatt -->
+  <section class="view" id="vSheet" hidden>
+    <div class="sheet-col">
+      <div class="panel sheet-bar">
+        <h1 class="sheet-name"><span class="lbl">Blatt von</span><span id="sheetName"></span></h1>
+        <span class="save" id="saveState"></span>
+      </div>
+      <div class="card-wrap" id="cardWrap"></div>
+    </div>
+  </section>
+
+  <!-- Admin -->
+  <section class="view" id="vAdmin" hidden>
+    <div class="panel admin">
+      <h1>🔐 Admin</h1>
+      <form class="login" id="loginForm" autocomplete="off">
+        <input class="text-in" id="pwIn" type="password" placeholder="Passwort" autocomplete="current-password" required>
+        <button class="btn purple" type="submit">Anmelden</button>
+      </form>
+      <div id="adminBody" hidden style="display:grid;gap:22px">
+        <div class="adm-block">
+          <h2>Laufende Runde</h2>
+          <p id="admRound"></p>
+          <ul class="sheet-list" id="admSheets"></ul>
+        </div>
+        <div class="adm-block">
+          <h2>Kategorien für die nächste Runde</h2>
+          <p class="hint">Eine Kategorie pro Zeile, mindestens 24. Leerzeilen und Zeilen mit <code>#</code> am Anfang werden ignoriert.
+            Änderungen gelten erst, wenn eine neue Runde startet.</p>
+          <textarea class="kat" id="katText" spellcheck="false" placeholder="Kategorie 1&#10;Kategorie 2&#10;…"></textarea>
+          <div class="kat-info" id="katInfo"></div>
+          <div class="row-actions">
+            <button class="btn purple" id="btnKatSave" disabled>💾 Speichern</button>
+            <span class="dirty" id="katDirty" hidden>Nicht gespeichert</span>
+          </div>
+        </div>
+        <div class="adm-block danger">
+          <h2>Runde beenden</h2>
+          <p>Alle Blätter und Stempel der laufenden Runde werden gelöscht. Die neue Runde startet mit der Kategorienliste oben,
+            und alle legen sich ein neues Blatt an.</p>
+          <div class="row-actions"><button class="btn pink" id="btnNewRound">🔄 Neue Runde starten</button></div>
+        </div>
+        <div class="row-actions"><button class="btn ghost small" id="btnLogout">Abmelden</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="banner"><span>BINGO!</span></div>
+<canvas id="confetti"></canvas>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   Verbindung zum Worker (siehe README)
+   Lokal (localhost/127.0.0.1) wird automatisch der Test-Worker auf Port 8787 benutzt.
+   ===================================================================== */
+// @@API-URL
+const API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+  ? `http://${location.hostname}:8787`
+  : 'https://xingo-api.DEIN-NAME.workers.dev';
+
+/* =====================================================================
+   Hilfsfunktionen
+   ===================================================================== */
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function lsGet(k, def) { try { const v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); } catch { return def; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+function lsDel(k) { try { localStorage.removeItem(k); } catch { /* egal */ } }
+function ssGet(k) { try { return sessionStorage.getItem(k) || ''; } catch { return ''; } }
+function ssSet(k, v) { try { if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k); } catch { /* egal */ } }
+function fmtTime(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? '' : d.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+const byName = (a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
+const plural = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+let toastTimer = 0;
+function toast(msg, err) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), err ? 6500 : 3200);
+}
+
+/* =====================================================================
+   Seed-Mathematik: eineindeutige Zuordnung Seed <-> Karte
+   Karte = geordnete Auswahl von 24 Kategorien (Mitte = JOKER).
+   Seed  = <Fingerprint der txt>-<Rang der Anordnung in Base36>
+   ===================================================================== */
+// @@SEED-START
+const SLOTS = 24;          // Felder mit Kategorien
+const JOKER_POS = 12;      // Mitte der 5x5-Matrix
+
+function cyrb53(str, seed = 0) {
+  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0, ch; i < str.length; i++) {
+    ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
+  h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
+  h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+function normCat(s) { return String(s).normalize('NFC').replace(/\s+/g, ' ').trim(); }
+function catKey(s)  { return normCat(s).toLowerCase(); }
+
+/** txt -> Kategorien (Reihenfolge der Datei, ohne Leerzeilen, #-Kommentare und Duplikate) */
+function parseCategories(text) {
+  const cats = [], seen = new Set();
+  let dupes = 0;
+  for (const raw of String(text).split(/\r\n|\r|\n/)) {
+    const t = normCat(raw);
+    if (!t || t.startsWith('#')) continue;
+    const k = catKey(t);
+    if (seen.has(k)) { dupes++; continue; }
+    seen.add(k); cats.push(t);
+  }
+  return { cats, dupes };
+}
+/** Masterliste: deterministisch sortiert (Code-Unit-Vergleich, unabhängig von Browser/Sprache) */
+function buildMaster(cats) { return [...cats].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)); }
+function fingerprint(master) { return cyrb53(master.join('\n')).toString(36).toUpperCase().padStart(5, '0').slice(-5); }
+
+/** n * (n-1) * ... * (n-k+1) = Anzahl geordneter Auswahlen von k aus n */
+function fallingFactorial(n, k) { let r = 1n; for (let i = 0; i < k; i++) r *= BigInt(n - i); return r; }
+function rankLength(n, k) { return (fallingFactorial(n, k) - 1n).toString(36).length; }
+
+/** Anordnung (k verschiedene Indizes aus 0..n-1) -> eindeutiger Rang in [0, n!/(n-k)!) */
+function rankPerm(idx, n) {
+  const avail = Array.from({ length: n }, (_, i) => i);
+  let r = 0n;
+  for (let i = 0; i < idx.length; i++) {
+    const d = avail.indexOf(idx[i]);
+    if (d < 0) throw new Error('Ungültige Anordnung');
+    avail.splice(d, 1);
+    r = r * BigInt(n - i) + BigInt(d);
+  }
+  return r;
+}
+/** Rang -> Anordnung (Umkehrfunktion von rankPerm), null bei ungültigem Rang */
+function unrankPerm(rank, n, k) {
+  if (typeof rank !== 'bigint' || rank < 0n || rank >= fallingFactorial(n, k)) return null;
+  const digits = new Array(k);
+  for (let i = k - 1; i >= 0; i--) {
+    const base = BigInt(n - i);
+    digits[i] = Number(rank % base);
+    rank /= base;
+  }
+  const avail = Array.from({ length: n }, (_, i) => i);
+  return digits.map(d => avail.splice(d, 1)[0]);
+}
+function makeSeed(fp, idx, n) {
+  return fp + '-' + rankPerm(idx, n).toString(36).toUpperCase().padStart(rankLength(n, idx.length), '0');
+}
+function parseSeed(str) {
+  const s = String(str).trim().toUpperCase().replace(/\.(HTML?|PNG)$/, '').replace(/\s+/g, '');
+  const m = /^([0-9A-Z]{5})-([0-9A-Z]+)$/.exec(s);
+  if (!m) return null;
+  let r = 0n;
+  for (const c of m[2]) r = r * 36n + BigInt(parseInt(c, 36));
+  return { fp: m[1], rank: r, digits: m[2].length };
+}
+/** Seed + Masterliste -> Indizes, oder null (falsche Länge / außerhalb des Bereichs) */
+function decodeSeed(str, master) {
+  const p = parseSeed(str);
+  if (!p || master.length < SLOTS || p.digits !== rankLength(master.length, SLOTS)) return null;
+  return unrankPerm(p.rank, master.length, SLOTS);
+}
+/** Inhalts-Hash einer Karte (Kategorien in Reihenfolge) – Basis der Duplikatprüfung */
+function contentHash(texts) {
+  const s = texts.map(catKey).join('\u0001');
+  return cyrb53(s, 1).toString(36) + cyrb53(s, 7).toString(36);
+}
+function randomInt(max) { // gleichverteilt 0..max-1 (crypto, ohne Modulo-Verzerrung)
+  const buf = new Uint32Array(1), limit = Math.floor(0x100000000 / max) * max;
+  let x;
+  do { crypto.getRandomValues(buf); x = buf[0]; } while (x >= limit);
+  return x % max;
+}
+function randomPick(pool, k) { // partielles Fisher-Yates
+  const a = pool.slice();
+  for (let i = 0; i < k; i++) { const j = i + randomInt(a.length - i); [a[i], a[j]] = [a[j], a[i]]; }
+  return a.slice(0, k);
+}
+// @@SEED-END
+
+/* =====================================================================
+   Zustand
+   ===================================================================== */
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LETTERS = ['B', 'I', 'N', 'G', 'O'];
+const LINES = [
+  [0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 21, 22, 23, 24],
+  [0, 5, 10, 15, 20], [1, 6, 11, 16, 21], [2, 7, 12, 17, 22], [3, 8, 13, 18, 23], [4, 9, 14, 19, 24],
+  [0, 6, 12, 18, 24], [4, 8, 12, 16, 20]
+];
+const NAME_MAX = 30;           // wie im Worker
+const KAT_MAX_LEN = 200;       // Zeichen pro Kategorie, wie im Worker
+const MASTER_MAX = 500;        // Kategorien pro Runde, wie im Worker
+
+const S = {
+  nav: 0,              // zählt Seitenwechsel; verspätete Antworten alter Wechsel werden verworfen
+  view: '',
+  zustand: null,       // letzte Antwort von GET /zustand {runde, start, fp, master, blaetter:[{id,name,h,zeit}]}
+  blatt: null,         // offenes Blatt {id, name, runde}
+  card: null,          // Karte {fp, idx, texts, seed, h}
+  marks: new Set([JOKER_POS]),
+  wins: 0,
+  admin: ssGet('bingo.admin'),
+  katSaved: null,      // zuletzt gespeicherte kategorie.txt (Admin)
+};
+
+/* =====================================================================
+   Worker-Anfragen
+   ===================================================================== */
+class ApiError extends Error {
+  constructor(status, code, meldung, data) { super(meldung); this.status = status; this.code = code; this.data = data || {}; }
+}
+async function api(method, path, body, opts = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (opts.admin) headers['X-Admin-Passwort'] = encodeURIComponent(S.admin);
+  let r;
+  try {
+    r = await fetch(API + path, {
+      method, headers, cache: 'no-store', keepalive: !!opts.keepalive,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch { throw new ApiError(0, 'netz', 'Keine Verbindung zum Server.'); }
+  let data = null;
+  try { data = await r.json(); } catch { /* keine JSON-Antwort */ }
+  if (!r.ok) throw new ApiError(r.status, (data && data.fehler) || 'http', (data && data.meldung) || `Serverfehler (${r.status}).`, data);
+  return data;
+}
+async function loadZustand() {
+  try { S.zustand = await api('GET', '/zustand'); }
+  catch (e) { S.zustand = null; updateStatus(); throw e; }
+  updateStatus();
+  return S.zustand;
+}
+/** Neue Karte, deren Inhalt in der Runde noch nicht vergeben ist */
+function newUniqueCard(fp, master, used) {
+  if (master.length < SLOTS) return null;
+  const pool = master.map((_, i) => i);
+  for (let i = 0; i < 10000; i++) {
+    const c = makeCard(fp, randomPick(pool, SLOTS), master);
+    if (!used.has(c.h)) return c;
+  }
+  return null;
+}
+function makeCard(fp, idx, master) {
+  const texts = idx.map(i => master[i]);
+  return { fp, idx, texts, seed: makeSeed(fp, idx, master.length), h: contentHash(texts) };
+}
+
+/* =====================================================================
+   Ansichten
+   ===================================================================== */
+const VIEWS = ['vMsg', 'vStart', 'vSheet', 'vAdmin'];
+function show(id, title) {
+  VIEWS.forEach(v => { $('#' + v).hidden = v !== id; });
+  S.view = id;
+  $('#navStart').hidden = id === 'vStart';
+  $('#navAdmin').hidden = id === 'vAdmin';
+  document.title = title ? `${title} · BINGO` : 'BINGO';
+}
+function showMsg(html, retry) {
+  $('#msgText').innerHTML = html;
+  $('#msgRetry').hidden = !retry;
+  show('vMsg');
+}
+function updateStatus() {
+  const z = S.zustand;
+  $('#status').innerHTML = z ? `Runde <b>${z.runde}</b> · ${plural(z.blaetter.length, 'Blatt', 'Blätter')}` : '';
+}
+function route() {
+  saveNow(); // offene Stempel sofort senden
+  const h = location.hash.replace(/^#\/?/, '');
+  const m = /^blatt\/([a-z0-9]{8})$/.exec(h);
+  if (m) openSheet(m[1]);
+  else if (h === 'admin') openAdmin();
+  else openStart();
+}
+function goStart() {
+  if (location.hash && location.hash !== '#start') location.hash = '#start'; else openStart();
+}
+
+/* =====================================================================
+   Startseite: neues Blatt oder bestehendes wählen
+   ===================================================================== */
+async function openStart() {
+  const nav = ++S.nav;
+  if (S.zustand) { show('vStart'); renderStart(); } else showMsg('Lädt …');
+  try { await loadZustand(); }
+  catch (e) {
+    if (nav !== S.nav) return;
+    if (e.code === 'keine-runde') showMsg('⏳ Es läuft gerade keine Runde.<br>Sobald der Admin eine Runde startet, kannst du hier dein Blatt anlegen.', true);
+    else showMsg('🙈 ' + esc(e.message), true);
+    return;
+  }
+  if (nav !== S.nav) return;
+  show('vStart'); renderStart();
+}
+function renderStart() {
+  const z = S.zustand, list = [...z.blaetter].sort(byName), q = catKey($('#sheetSearch').value || '');
+  $('#roundLine').innerHTML = `Runde <b>${z.runde}</b> · ${z.master.length} Kategorien · ${plural(list.length, 'Blatt', 'Blätter')}`;
+  $('#sheetList').innerHTML = list.map((b, i) =>
+    `<li data-k="${esc(catKey(b.name))}"${q && !catKey(b.name).includes(q) ? ' hidden' : ''}><a class="sheet-link c${i % 5}" href="#blatt/${b.id}">${esc(b.name)}</a></li>`).join('');
+  $('#sheetCount').textContent = list.length ? `(${list.length})` : '';
+  $('#sheetEmpty').hidden = list.length > 0;
+  $('#sheetSearch').hidden = list.length < 12;
+  const last = lsGet('bingo.blatt', null);
+  const mine = last && last.runde === z.runde && z.blaetter.find(b => b.id === last.id);
+  $('#continueBox').hidden = !mine;
+  if (mine) { $('#continueName').textContent = mine.name; $('#continueLink').href = '#blatt/' + mine.id; }
+}
+async function createSheet(e) {
+  e.preventDefault();
+  const name = normCat($('#nameIn').value);
+  if (!name) { toast('Bitte einen Namen eingeben.', true); return; }
+  if ([...name].length > NAME_MAX) { toast(`Der Name darf höchstens ${NAME_MAX} Zeichen lang sein.`, true); return; }
+  const btn = $('#btnCreate'), label = btn.textContent;
+  btn.disabled = true; btn.textContent = '⏳ Blatt wird angelegt …';
+  try {
+    for (let versuch = 0; versuch < 5; versuch++) {
+      const z = await loadZustand();
+      const vorhanden = z.blaetter.find(b => catKey(b.name) === catKey(name));
+      if (vorhanden) { offerExisting(vorhanden.name, vorhanden.id); return; }
+      const card = newUniqueCard(z.fp, z.master, new Set(z.blaetter.map(b => b.h)));
+      if (!card) throw new Error('Es konnte keine neue Karte gezogen werden.');
+      try {
+        const res = await api('POST', '/blatt', { runde: z.runde, name, seed: card.seed, h: card.h });
+        z.blaetter.push({ id: res.id, name: res.name, h: card.h }); updateStatus();
+        $('#nameIn').value = '';
+        location.hash = '#blatt/' + res.id;
+        return;
+      } catch (err) {
+        if (err.code === 'name' && err.data.id) { offerExisting(name, err.data.id); return; }
+        if (err.code === 'karte' || err.code === 'runde') continue; // gleichzeitig vergeben / neue Runde: neu ziehen
+        if (err.status === 503) { await sleep(1500 + Math.random() * 2500); continue; } // viel los: kurz warten
+        throw err;
+      }
+    }
+    throw new Error('Das Blatt konnte nicht angelegt werden. Bitte noch einmal versuchen.');
+  } catch (err) {
+    toast(err.code === 'keine-runde' ? 'Es läuft gerade keine Runde.' : err.message, true);
+  } finally { btn.disabled = false; btn.textContent = label; }
+}
+function offerExisting(name, id) {
+  if (confirm(`„${name}“ gibt es in dieser Runde schon.\n\nIst das dein Blatt? Dann wird es jetzt geöffnet.\nSonst wähle bitte einen anderen Namen.`)) {
+    $('#nameIn').value = '';
+    location.hash = '#blatt/' + id;
+  } else {
+    $('#nameIn').select();
+  }
+}
+
+/* =====================================================================
+   Blatt: Karte anzeigen, stempeln, Stempel speichern
+   ===================================================================== */
+async function openSheet(id) {
+  const nav = ++S.nav, loaded = S.blatt && S.blatt.id === id && S.card;
+  if (loaded) show('vSheet', S.blatt.name); else showMsg('Blatt wird geladen …');
+  let b;
+  try { b = await api('GET', '/blatt/' + id); }
+  catch (e) {
+    if (nav !== S.nav) return;
+    if (e.status === 410) roundOver('Dieses Blatt gibt es nicht mehr. Die Runde ist vorbei.');
+    else if (loaded) setSaveState('err');
+    else showMsg('🙈 ' + esc(e.message), true);
+    return;
+  }
+  if (nav !== S.nav) return;
+  const idx = decodeSeed(b.seed, b.master);
+  if (!idx) { showMsg('🙈 Dieses Blatt ist beschädigt: Der Seed passt nicht zur Kategorienliste.'); return; }
+  const same = loaded && S.card.seed === b.seed;
+  const pend = pendGet()[pendKey(b.runde, b.id)];
+  const marks = new Set(pend || b.marks); marks.add(JOKER_POS);
+  S.blatt = { id: b.id, name: b.name, runde: b.runde };
+  lsSet('bingo.blatt', { runde: b.runde, id: b.id, name: b.name });
+  $('#sheetName').textContent = b.name;
+  show('vSheet', b.name);
+  if (!same || [...marks].sort().join() !== [...S.marks].sort().join()) {
+    S.card = makeCard(b.fp, idx, b.master);
+    S.marks = marks; S.wins = 0;
+    renderCard(!same);
+  }
+  updateSaveState();
+  if (pend) scheduleSave(300);
+}
+function roundOver(msg) {
+  toast(msg || 'Die Runde ist vorbei. Leg dir ein neues Blatt an.', true);
+  S.blatt = null; S.card = null; S.zustand = null;
+  lsDel('bingo.blatt');
+  goStart();
+}
+
+/* Karte darstellen (Markup wie bisher) */
+const FIT_MAX = 3.4, FIT_MIN = 1.5;
+const fitCache = new Map();
+function fitFor(text) {
+  if (fitCache.has(text)) return fitCache.get(text);
+  const cell = $('#measure .cell'), span = $('#measure .txt');
+  span.textContent = text;
+  const cs = getComputedStyle(cell);
+  const availH = cell.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const fits = f => { span.style.fontSize = f + 'cqw'; return span.scrollWidth <= span.clientWidth + 0.5 && span.offsetHeight <= availH + 0.5; };
+  let res;
+  if (fits(FIT_MAX)) res = { f: FIT_MAX, brk: false };
+  else if (!fits(FIT_MIN)) res = { f: FIT_MIN, brk: true };
+  else {
+    let lo = FIT_MIN, hi = FIT_MAX;
+    for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+    res = { f: Math.floor(lo * 0.95 * 100) / 100, brk: false };
+  }
+  fitCache.set(text, res);
+  return res;
+}
+function cardMarkup(card, opts = {}) {
+  const marks = opts.marks || new Set([JOKER_POS]);
+  const head = LETTERS.map((l, i) => `<div class="ball c${i}">${l}</div>`).join('');
+  let cells = '';
+  for (let p = 0; p < 25; p++) {
+    const cls = `cell c${p % 5}${p === JOKER_POS ? ' joker' : ''}${marks.has(p) ? ' marked' : ''}${opts.animate ? ' pop' : ''}`;
+    const st = opts.animate ? ` style="animation-delay:${p * 28}ms"` : '';
+    if (p === JOKER_POS) {
+      cells += `<button type="button" class="${cls}" data-p="${p}"${st} aria-label="Joker"><span class="star">★</span><span class="jtxt">JOKER</span></button>`;
+    } else {
+      const t = card.texts[p < JOKER_POS ? p : p - 1], fit = fitFor(t);
+      cells += `<button type="button" class="${cls}" data-p="${p}"${st}><span class="txt${fit.brk ? ' brk' : ''}" style="font-size:${fit.f}cqw">${esc(t)}</span></button>`;
+    }
+  }
+  return `<div class="card"><div class="card-in"><div class="card-head">${head}</div><div class="grid">${cells}</div><div class="card-seed">SEED · ${esc(card.seed)}</div></div></div>`;
+}
+function renderCard(animate) {
+  $('#cardWrap').innerHTML = cardMarkup(S.card, { marks: S.marks, animate });
+  evalWins(false);
+}
+
+/* Bingo-Erkennung */
+function evalWins(celebrate) {
+  const won = LINES.filter(l => l.every(p => S.marks.has(p)));
+  const winSet = new Set(won.flat());
+  $$('#cardWrap .cell').forEach(c => c.classList.toggle('win', winSet.has(+c.dataset.p)));
+  if (celebrate && won.length > S.wins) {
+    const txt = S.marks.size === 25 ? 'VOLLE KARTE!' : won.length === 1 ? 'BINGO!' : won.length === 2 ? 'DOPPEL-BINGO!' : `${won.length}× BINGO!`;
+    showBanner(txt); confetti();
+  }
+  S.wins = won.length;
+}
+function showBanner(txt) {
+  const b = $('#banner');
+  b.querySelector('span').textContent = txt;
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+}
+const confetti = (() => {
+  const cv = $('#confetti'), ctx = cv.getContext('2d');
+  const COLORS = ['#ff006e', '#fb5607', '#ffbe0b', '#06d6a0', '#3a86ff', '#8338ec', '#ffffff'];
+  let parts = [], raf = 0;
+  function tick() {
+    const W = cv.width, H = cv.height, d = devicePixelRatio || 1;
+    ctx.clearRect(0, 0, W, H);
+    parts = parts.filter(p => p.y < H + 60 && p.life < 420);
+    for (const p of parts) {
+      p.life++; p.vy += 0.38 * d; p.vx *= 0.982; p.vy *= 0.982; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.life * 0.12)));
+      ctx.restore();
+    }
+    if (parts.length) raf = requestAnimationFrame(tick); else { raf = 0; ctx.clearRect(0, 0, W, H); }
+  }
+  return function burst() {
+    if (REDUCED) return;
+    const d = devicePixelRatio || 1;
+    cv.width = innerWidth * d; cv.height = innerHeight * d;
+    for (let i = 0; i < 240; i++) {
+      const left = i % 2 === 0;
+      parts.push({ x: left ? 0 : cv.width, y: cv.height * 0.7, vx: (left ? 1 : -1) * (5 + Math.random() * 15) * d,
+        vy: -(11 + Math.random() * 17) * d, w: (6 + Math.random() * 8) * d, h: (8 + Math.random() * 10) * d,
+        r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.4, c: COLORS[i % COLORS.length], life: 0 });
+    }
+    if (!raf) raf = requestAnimationFrame(tick);
+  };
+})();
+
+/* Stempel speichern: sofort lokal puffern (localStorage bingo.pending), nach kurzer Ruhe an den Worker senden.
+   So landen schnelle Klicks in einem einzigen Commit. Ohne Verbindung wird automatisch erneut versucht. */
+const SAVE_DELAY = 1500, RETRY_MS = [5000, 15000, 30000];
+let saveTimer = 0, saving = false, retryN = 0, saveErr = false;
+const pendKey = (runde, id) => `${runde}/${id}`;
+function pendGet() { const o = lsGet('bingo.pending', {}); return o && typeof o === 'object' ? o : {}; }
+function pendPut(o) { if (Object.keys(o).length) lsSet('bingo.pending', o); else lsDel('bingo.pending'); }
+function pendDrop(k, marks) { // nur entfernen, wenn inzwischen nicht weitergestempelt wurde
+  const o = pendGet();
+  if (o[k] && o[k].join() === marks.join()) { delete o[k]; pendPut(o); }
+}
+function queueMarks() {
+  const o = pendGet();
+  o[pendKey(S.blatt.runde, S.blatt.id)] = [...S.marks].sort((a, b) => a - b);
+  pendPut(o);
+  updateSaveState();
+  scheduleSave(SAVE_DELAY);
+}
+function scheduleSave(ms) { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, ms); }
+async function saveNow(keepalive) {
+  clearTimeout(saveTimer); saveTimer = 0;
+  if (saving) { scheduleSave(400); return; }
+  const o = pendGet(), keys = Object.keys(o);
+  if (!keys.length) return;
+  saving = true;
+  try {
+    for (const k of keys) {
+      const [runde, id] = k.split('/'), marks = o[k];
+      try {
+        await api('PUT', `/blatt/${id}/stempel`, { runde: +runde, marks }, { keepalive: keepalive === true });
+      } catch (e) {
+        if (e.status !== 410 && e.status !== 400) throw e;
+        pendDrop(k, marks); // Blatt gibt es nicht mehr / ungültig: verwerfen
+        if (e.status === 410 && S.view === 'vSheet' && S.blatt && pendKey(S.blatt.runde, S.blatt.id) === k) roundOver();
+        continue;
+      }
+      pendDrop(k, marks);
+    }
+    retryN = 0; saveErr = false;
+    if (Object.keys(pendGet()).length && !saveTimer) scheduleSave(SAVE_DELAY);
+  } catch (e) {
+    if (e.status === 503) { saveErr = false; scheduleSave(2000 + Math.random() * 4000); } // viel los: bald erneut
+    else { saveErr = true; scheduleSave(RETRY_MS[Math.min(retryN++, RETRY_MS.length - 1)]); }
+  } finally { saving = false; }
+  updateSaveState();
+}
+function updateSaveState() {
+  if (!S.blatt) return;
+  const pend = pendGet()[pendKey(S.blatt.runde, S.blatt.id)];
+  setSaveState(!pend ? 'ok' : saveErr ? 'err' : 'wait');
+}
+function setSaveState(st) {
+  const el = $('#saveState');
+  el.textContent = { ok: '✓ gespeichert', wait: '⏳ wird gespeichert …', err: '⚠️ keine Verbindung, neuer Versuch gleich' }[st];
+  el.className = 'save ' + st;
+}
+
+/* =====================================================================
+   Admin: Kategorien für die nächste Runde, Runde beenden
+   ===================================================================== */
+function normKatText(t) { t = String(t).replace(/\r\n?/g, '\n'); return t && !t.endsWith('\n') ? t + '\n' : t; }
+async function openAdmin() {
+  const nav = ++S.nav;
+  show('vAdmin', 'Admin');
+  $('#loginForm').hidden = !!S.admin;
+  $('#adminBody').hidden = !S.admin;
+  if (!S.admin) { $('#pwIn').focus(); return; }
+  if (!$('#admRound').textContent) $('#admRound').textContent = 'Lädt …';
+  let k, z;
+  try {
+    [k, z] = await Promise.all([
+      api('GET', '/admin/kategorien', undefined, { admin: true }),
+      loadZustand().catch(e => { if (e.code === 'keine-runde') return null; throw e; }),
+    ]);
+  } catch (e) {
+    if (nav !== S.nav) return;
+    if (e.status === 401) { logout(); toast('Bitte erneut anmelden.', true); return; }
+    $('#admRound').textContent = '🙈 ' + e.message;
+    return;
+  }
+  if (nav !== S.nav) return;
+  const ta = $('#katText'), dirty = S.katSaved !== null && normKatText(ta.value) !== S.katSaved;
+  S.katSaved = normKatText(k.text);
+  if (!dirty) ta.value = k.text; // ungespeicherte Eingaben nicht überschreiben
+  renderAdmin(z);
+}
+function renderAdmin(z) {
+  if (!z) {
+    $('#admRound').innerHTML = 'Es läuft gerade <b>keine Runde</b>. Trage die Kategorien ein und starte unten die erste Runde.';
+    $('#admSheets').innerHTML = '';
+  } else {
+    $('#admRound').innerHTML = `<b>Runde ${z.runde}</b> · gestartet ${esc(fmtTime(z.start))} · ${z.master.length} Kategorien · ${plural(z.blaetter.length, 'Blatt', 'Blätter')}`;
+    $('#admSheets').innerHTML = [...z.blaetter].sort(byName)
+      .map((b, i) => `<li><a class="sheet-link c${i % 5}" href="#blatt/${b.id}">${esc(b.name)}</a></li>`).join('');
+  }
+  $('#btnNewRound').textContent = z ? `🔄 Runde ${z.runde} beenden & Runde ${z.runde + 1} starten` : '🚀 Erste Runde starten';
+  renderKatInfo();
+}
+function renderKatInfo() {
+  const text = $('#katText').value, { cats, dupes } = parseCategories(text), z = S.zustand;
+  const parts = [`<b>${cats.length}</b> Kategorien`];
+  if (dupes) parts.push(`${dupes} doppelt (werden ignoriert)`);
+  if (z) {
+    const jetzt = new Set(z.master.map(catKey)), neu = new Set(cats.map(catKey));
+    const plus = cats.filter(t => !jetzt.has(catKey(t))).length, minus = z.master.filter(t => !neu.has(catKey(t))).length;
+    parts.push(plus || minus ? `gegenüber der laufenden Runde: <b>+${plus}</b> neu, <b>−${minus}</b> entfernt` : 'gleich wie in der laufenden Runde');
+  }
+  const zuWenig = cats.length < SLOTS, zuViel = cats.length > MASTER_MAX, zuLang = cats.some(t => t.length > KAT_MAX_LEN);
+  if (zuWenig) parts.push(`<span class="bad">mindestens ${SLOTS} nötig</span>`);
+  if (zuViel) parts.push(`<span class="bad">höchstens ${MASTER_MAX} möglich</span>`);
+  if (zuLang) parts.push(`<span class="bad">höchstens ${KAT_MAX_LEN} Zeichen pro Kategorie</span>`);
+  $('#katInfo').innerHTML = parts.join(' · ');
+  const dirty = S.katSaved !== null && normKatText(text) !== S.katSaved;
+  $('#katDirty').hidden = !dirty;
+  $('#btnKatSave').disabled = !dirty;
+  $('#btnNewRound').disabled = zuWenig || zuViel || zuLang;
+}
+async function login(e) {
+  e.preventDefault();
+  S.admin = $('#pwIn').value;
+  try {
+    await api('POST', '/admin/login', {}, { admin: true });
+    ssSet('bingo.admin', S.admin);
+    $('#pwIn').value = '';
+    openAdmin();
+  } catch (err) {
+    S.admin = '';
+    toast(err.status === 401 ? 'Falsches Passwort.' : err.message, true);
+    $('#pwIn').select();
+  }
+}
+function logout() {
+  S.admin = ''; ssSet('bingo.admin', ''); S.katSaved = null;
+  $('#katText').value = ''; $('#admRound').textContent = '';
+  openAdmin();
+}
+async function saveKat() {
+  const text = normKatText($('#katText').value), btn = $('#btnKatSave');
+  btn.disabled = true;
+  try {
+    await api('PUT', '/admin/kategorien', { text }, { admin: true });
+    S.katSaved = text;
+    toast('Gespeichert. Die Liste gilt ab der nächsten Runde.');
+  } catch (e) {
+    if (e.status === 401) { logout(); toast('Bitte erneut anmelden.', true); return; }
+    toast(e.message, true);
+  }
+  renderKatInfo();
+}
+async function newRound() {
+  const text = normKatText($('#katText').value), { cats } = parseCategories(text), z = S.zustand;
+  if (cats.length < SLOTS) { toast(`Für eine Runde werden mindestens ${SLOTS} Kategorien gebraucht.`, true); return; }
+  const frage = z
+    ? `Runde ${z.runde} beenden?\n\n${plural(z.blaetter.length, 'Blatt', 'Blätter')} und alle Stempel werden gelöscht.\nRunde ${z.runde + 1} startet mit ${cats.length} Kategorien.`
+    : `Erste Runde mit ${cats.length} Kategorien starten?`;
+  if (!confirm(frage)) return;
+  const master = buildMaster(cats), btn = $('#btnNewRound');
+  btn.disabled = true;
+  try {
+    const r = await api('POST', '/admin/neue-runde', { text, fp: fingerprint(master), master }, { admin: true });
+    S.katSaved = text;
+    toast(`Runde ${r.runde} gestartet.`);
+    openAdmin();
+  } catch (e) {
+    if (e.status === 401) { logout(); toast('Bitte erneut anmelden.', true); return; }
+    toast(e.message, true);
+    renderKatInfo();
+  }
+}
+
+/* =====================================================================
+   Ereignisse und Start
+   ===================================================================== */
+function bindEvents() {
+  window.addEventListener('hashchange', route);
+  $('#msgRetry').onclick = route;
+  $('#newForm').onsubmit = createSheet;
+  $('#sheetSearch').addEventListener('input', () => {
+    const q = catKey($('#sheetSearch').value);
+    $$('#sheetList li').forEach(li => { li.hidden = !!q && !li.dataset.k.includes(q); });
+  });
+  $('#cardWrap').addEventListener('click', e => {
+    const c = e.target.closest('.cell');
+    if (!c || !S.card || !S.blatt) return;
+    const p = +c.dataset.p;
+    if (p === JOKER_POS) return;
+    if (S.marks.has(p)) S.marks.delete(p); else S.marks.add(p);
+    c.classList.toggle('marked', S.marks.has(p));
+    evalWins(true);
+    queueMarks();
+  });
+  $('#loginForm').onsubmit = login;
+  $('#btnLogout').onclick = logout;
+  $('#katText').addEventListener('input', renderKatInfo);
+  $('#btnKatSave').onclick = saveKat;
+  $('#btnNewRound').onclick = newRound;
+
+  // Beim Zurückkehren ins Fenster neu laden (höchstens alle 5 s), beim Verlassen Stempel sofort senden
+  let lastRefresh = Date.now();
+  const refresh = () => {
+    if (Date.now() - lastRefresh < 5000) return;
+    lastRefresh = Date.now();
+    if (S.view === 'vStart') openStart();
+    else if (S.view === 'vSheet' && S.blatt) openSheet(S.blatt.id);
+    else if (S.view === 'vAdmin' && S.admin) openAdmin();
+  };
+  window.addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveNow(true); else refresh();
+  });
+  window.addEventListener('pagehide', () => saveNow(true));
+}
+
+bindEvents();
+route();
+</script>
+</body>
+</html>

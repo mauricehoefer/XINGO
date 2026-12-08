@@ -1,0 +1,9 @@
+# Zugangsdaten für lokale Worker-Tests
+worker/.dev.vars
+.dev.vars
+
+# Wrangler / Node
+.wrangler/
+node_modules/
+
+.DS_Store
