@@ -2,7 +2,9 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d1b3a">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>XINGO</title>
 
 <!-- ===== Karten-Design ===== -->
@@ -41,8 +43,9 @@
 .cell{all:unset;box-sizing:border-box;position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;
   text-align:center;padding:1cqw;border-radius:2.4cqw;background:var(--cs);border:.55cqw solid var(--c);
   color:var(--ink);font:700 3cqw/1.12 var(--font-ui);cursor:pointer;overflow:hidden;
-  transition:transform .12s;-webkit-tap-highlight-color:transparent}
-.cell:hover{transform:translateY(-.3cqw)}
+  transition:transform .12s;-webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media (hover:hover){.cell:hover{transform:translateY(-.3cqw)}}
 .cell:active{transform:scale(.96)}
 .cell:focus-visible{outline:.6cqw solid var(--ink);outline-offset:.3cqw}
 .cell .txt{display:block;width:100%;overflow-wrap:normal;word-break:normal;hyphens:manual;position:relative;z-index:1}
@@ -76,16 +79,19 @@
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+/* Feste Grundfarbe: Safari färbt damit Statusleiste, Leisten und den Bereich beim Überscrollen (sonst weiß) */
+html{background:#1d1b3a;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{margin:0}
-body{min-height:100vh;font-family:var(--font-ui);color:var(--ink);
-  background:linear-gradient(125deg,#ff006e,#fb5607 22%,#ffbe0b 42%,#06d6a0 62%,#3a86ff 80%,#8338ec);
+body{min-height:100vh;min-height:100dvh;font-family:var(--font-ui);color:var(--ink);
+  background:#1d1b3a linear-gradient(125deg,#ff006e,#fb5607 22%,#ffbe0b 42%,#06d6a0 62%,#3a86ff 80%,#8338ec);
   background-size:300% 300%;animation:bgshift 40s ease infinite}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   background-image:radial-gradient(rgba(255,255,255,.22) 2px,transparent 2.6px);background-size:28px 28px}
 @keyframes bgshift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
 
 /* Kopfzeile */
-.topbar{position:relative;z-index:2;display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:12px 22px;
+.topbar{position:relative;z-index:2;display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;
+  padding:calc(12px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) 12px calc(22px + env(safe-area-inset-left));
   background:rgba(29,27,58,.85);backdrop-filter:blur(8px);color:#fff;box-shadow:0 4px 20px rgba(0,0,0,.25)}
 .logo{display:flex;align-items:center;gap:5px;color:inherit;text-decoration:none}
 .lb{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:900 19px/1 var(--font-display);color:var(--cd);
@@ -99,7 +105,8 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 /* Buttons */
 .btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;
   padding:10px 16px;border-radius:999px;font:700 14px/1.1 var(--font-ui);color:var(--ink);background:#fff;
-  box-shadow:0 3px 0 rgba(0,0,0,.22);transition:transform .1s,box-shadow .1s,filter .1s;white-space:nowrap}
+  box-shadow:0 3px 0 rgba(0,0,0,.22);transition:transform .1s,box-shadow .1s,filter .1s;white-space:nowrap;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .btn:hover{transform:translateY(-1px);filter:brightness(1.04)}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.22)}
 .btn:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
@@ -107,11 +114,15 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .btn.pink{background:var(--c0);color:#fff}
 .btn.purple{background:var(--purple);color:#fff}
 .btn.ghost{background:#f1eefc;box-shadow:none}
+.btn.danger{background:#fff;color:var(--c0d);box-shadow:none;border:2px solid var(--c0s)}
 .btn.big{padding:15px 24px;font-size:17px}
 .btn.small{padding:7px 12px;font-size:13px}
 
 /* Layout */
-.wrap{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:20px}
+.wrap{position:relative;z-index:1;max-width:1100px;margin:0 auto;
+  padding:20px max(20px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+/* Ohne Kopfzeile (Startseite, Meldungen) rückt der Inhalt unter der Statusleiste hervor */
+.topbar[hidden] + .wrap{padding-top:calc(20px + env(safe-area-inset-top))}
 .view{display:flex;flex-direction:column;align-items:center;gap:16px}
 .panel{background:rgba(255,255,255,.95);border-radius:22px;box-shadow:0 10px 30px rgba(29,27,58,.25);padding:16px 18px}
 .hint{color:#6b6890;font-size:14px}
@@ -128,6 +139,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .empty-balls .lb{width:64px;height:64px;font-size:30px}
 .continue{margin:20px 0 0;padding:12px 16px;border-radius:16px;background:var(--c3s);display:flex;gap:12px;
   align-items:center;justify-content:center;flex-wrap:wrap;font-weight:700}
+.continue-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .newform{margin:24px 0 0;display:grid;gap:10px;justify-items:center}
 .newform .row{display:flex;gap:10px;width:100%;max-width:540px;flex-wrap:wrap;justify-content:center}
 .newform .text-in{min-width:220px}
@@ -136,7 +148,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .other p{margin:0}
 
 /* Blatt */
-.sheet-col{width:min(100%,calc((100vh - 210px) / 1.21));min-width:280px;display:flex;flex-direction:column;gap:14px}
+.sheet-col{width:min(100%,calc((100vh - 210px) / 1.21));width:min(100%,calc((100dvh - 210px) / 1.21));min-width:280px;display:flex;flex-direction:column;gap:14px}
 .sheet-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;padding:12px 18px}
 .sheet-name{margin:0;display:flex;flex-direction:column;gap:5px;min-width:0}
 .sheet-name span:last-child{font:900 clamp(20px,3vw,28px)/1.1 var(--font-display);overflow-wrap:anywhere}
@@ -153,7 +165,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .msg-actions:has(.btn:not([hidden])){margin-top:16px}
 
 /* Toast + Konfetti */
-#toast{position:fixed;left:50%;bottom:24px;z-index:70;max-width:min(560px,92vw);padding:12px 18px;border-radius:14px;
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:70;max-width:min(560px,92vw);padding:12px 18px;border-radius:14px;
   background:var(--ink);color:#fff;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.35);
   opacity:0;visibility:hidden;transform:translate(-50%,30px);
   transition:transform .3s cubic-bezier(.3,1.4,.5,1),opacity .25s,visibility .25s}
@@ -164,14 +176,39 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 /* Messkarte für die automatische Schriftgröße (unsichtbar) */
 #measure{position:absolute;left:-10000px;top:0;width:600px;visibility:hidden;pointer-events:none}
 
-@media (max-width:640px){
-  .wrap{padding:12px 10px}
-  .topbar{padding:10px 14px;gap:10px;flex-wrap:nowrap;justify-content:space-between}
+/* Handy (hochkant und quer): wenig Rand, damit die Karte so groß wie möglich wird.
+   Dieselbe Abfrage steht in PHONE_MQ (Schriftgrößen der Felder). */
+@media (max-width:640px),(orientation:landscape) and (max-height:520px){
+  .wrap{padding:8px max(6px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+  .topbar[hidden] + .wrap{padding-top:calc(12px + env(safe-area-inset-top))}
+  .topbar{padding:calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+    gap:10px;flex-wrap:nowrap;justify-content:space-between}
   .lb{width:32px;height:32px;font-size:15px}
   .status,.actions .t{display:none}
-  .actions .btn{gap:0;padding:8px 11px;font-size:17px}
+  .actions .btn{gap:0;padding:10px 13px;font-size:17px}
   .start{padding:22px 16px}
-  .sheet-col{min-width:0}
+  .view{gap:8px}
+  .sheet-col{width:100%;min-width:0;gap:8px}
+  .sheet-bar{padding:10px 14px;border-radius:18px}
+  .btn.small{padding:10px 14px}
+  /* Karte: schmaler Rahmen und kleinere Abstände, dafür größere Felder */
+  .card-in{padding:1.8cqw;border-width:1cqw;border-radius:4cqw;box-shadow:0 1.5cqw 4cqw rgba(29,27,58,.35)}
+  .card-head,.grid{gap:1.1cqw}
+  .card-head{margin-bottom:1.4cqw}
+  .cell{padding:.7cqw;border-radius:2cqw;border-width:.5cqw}
+  .card-seed{margin-top:1.6cqw}
+}
+.land-only{display:none!important}
+/* Handy quer: keine Kopfzeile, Name und Knöpfe links, die Karte rechts so hoch wie der Bildschirm */
+@media (orientation:landscape) and (max-height:520px){
+  .topbar{display:none!important}
+  .wrap,.topbar[hidden] + .wrap{padding-top:calc(8px + env(safe-area-inset-top))}
+  .land-only{display:inline-flex!important}
+  .sheet-col{flex-direction:row;align-items:flex-start;justify-content:center}
+  .sheet-bar{flex:0 1 240px;flex-direction:column;align-items:stretch}
+  .sheet-actions{flex-direction:column;align-items:stretch}
+  .card-wrap{flex:none;width:min(calc(100% - 248px),calc((100vh - 24px - env(safe-area-inset-bottom)) / 1.21));
+    width:min(calc(100% - 248px),calc((100dvh - 24px - env(safe-area-inset-bottom)) / 1.21))}
 }
 @media (prefers-reduced-motion:reduce){body{animation:none}}
 @media print{
@@ -189,7 +226,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 
 <div id="measure" class="card" aria-hidden="true"><div class="card-in"><div class="grid"><button class="cell c0" tabindex="-1"><span class="txt"></span></button></div></div></div>
 
-<header class="topbar">
+<header class="topbar" hidden>
   <a class="logo" href="#start" aria-label="XINGO – zur Startseite">
     <span class="lb c0">X</span><span class="lb c1">I</span><span class="lb c2">N</span><span class="lb c3">G</span><span class="lb c4">O</span>
   </a>
@@ -220,7 +257,10 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
         Fünf in einer Reihe, Spalte oder Diagonale ergeben <b>XINGO!</b> Dein Blatt wird auf diesem Gerät gespeichert.</p>
       <div class="continue" id="continueBox" hidden>
         <span>👋 Weiter mit deinem Blatt <b id="continueName"></b></span>
-        <a class="btn purple small" id="continueLink" href="#start">Öffnen →</a>
+        <span class="continue-actions">
+          <a class="btn purple small" id="continueLink" href="#start">Öffnen →</a>
+          <button class="btn small danger" id="btnDelete" type="button">🗑️ Löschen</button>
+        </span>
       </div>
       <p class="ended" id="endedBox" hidden>🏁 <b>Das Spiel ist beendet.</b> Danke fürs Mitspielen! Neue Blätter gibt es erst, wenn das nächste Spiel startet.</p>
       <form class="newform" id="newForm" autocomplete="off">
@@ -250,6 +290,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
           <span class="sheet-actions" id="viewActions" hidden>
             <button class="btn small purple" id="btnAdopt" type="button">📥 Als mein Blatt übernehmen</button>
           </span>
+          <a class="btn small ghost land-only" href="#start">🏠 Startseite</a>
         </div>
       </div>
       <div class="card-wrap" id="cardWrap"></div>
@@ -532,7 +573,7 @@ const VIEWS = ['vMsg', 'vStart', 'vSheet'];
 function show(id, title) {
   VIEWS.forEach(v => { $('#' + v).hidden = v !== id; });
   S.view = id;
-  $('#navStart').hidden = id === 'vStart';
+  $('.topbar').hidden = id !== 'vSheet'; // Kopfzeile nur auf dem Blatt
   document.title = title ? `${title} · XINGO` : 'XINGO';
 }
 function showMsg(html, retry, home) {
@@ -578,6 +619,18 @@ function renderStart() {
   $('#newForm').hidden = $('#otherBox').hidden = sp.beendet;
   $('#continueBox').hidden = !own;
   if (own) { $('#continueName').textContent = own.name; $('#continueLink').href = '#' + sheetHash(own); }
+}
+/** Eigenes Blatt nach Rückfrage von diesem Gerät löschen */
+function deleteOwn() {
+  const own = ownSheet();
+  if (!own) { renderStart(); return; }
+  if (!confirm(`Das Blatt von „${own.name}“ wirklich von diesem Gerät löschen?\n\n`
+    + 'Deine Stempel sind dann weg. Nur wer den Link des Blatts gespeichert hat, kann es wieder öffnen und übernehmen.'
+    + (S.spiel && S.spiel.beendet ? '\n\nDas Spiel ist beendet: Ein neues Blatt kannst du nicht mehr anlegen.' : ''))) return;
+  clearOwn();
+  if (S.blatt && S.blatt.seed === own.seed) { S.blatt = null; S.card = null; }
+  renderStart();
+  toast('Dein Blatt wurde von diesem Gerät gelöscht.');
 }
 function createSheet(e) {
   e.preventDefault();
@@ -686,10 +739,13 @@ async function copyLink() {
   else prompt('Dein Blatt-Link (kopieren und aufheben):', url);
 }
 /* Karte darstellen (Markup wie bisher) */
-const FIT_MAX = 3.4, FIT_MIN = 1.5;
+const FIT_MAX_DESK = 3.4, FIT_MAX_PHONE = 4.2, FIT_MIN = 1.5;
+// Gleiche Abfrage wie das Handy-Layout im CSS: dort sind die Felder größer, also auch die Schrift
+const PHONE_MQ = matchMedia('(max-width:640px),(orientation:landscape) and (max-height:520px)');
 const fitCache = new Map();
 function fitFor(text) {
   if (fitCache.has(text)) return fitCache.get(text);
+  const FIT_MAX = PHONE_MQ.matches ? FIT_MAX_PHONE : FIT_MAX_DESK;
   const cell = $('#measure .cell'), span = $('#measure .txt');
   span.textContent = text;
   const cs = getComputedStyle(cell);
@@ -789,10 +845,16 @@ function bindEvents() {
     if (!S.blatt.own) { toast('Nur ansehen. Mit „📥 Als mein Blatt übernehmen“ kannst du darauf stempeln.'); return; }
     if (S.marks.has(p)) S.marks.delete(p); else S.marks.add(p);
     c.classList.toggle('marked', S.marks.has(p));
+    if (navigator.vibrate) navigator.vibrate(12); // kurzes Feedback (Android, iOS kann das nicht)
     evalWins(true);
     storeMarks();
   });
   $('#btnLink').onclick = copyLink;
+  $('#btnDelete').onclick = deleteOwn;
+  // iOS zeigt :active (Drück-Effekt der Felder) nur, wenn es einen touchstart-Listener gibt
+  document.addEventListener('touchstart', () => {}, { passive: true });
+  // Wechsel Handy-/Desktop-Layout (z. B. Drehen): Schriftgrößen neu messen
+  PHONE_MQ.addEventListener('change', () => { fitCache.clear(); if (S.view === 'vSheet' && S.card) renderCard(false); });
   $('#btnAdopt').onclick = adoptSheet;
 
   // Beim Zurückkehren ins Fenster (höchstens alle 5 s) und auf dem Blatt jede Minute prüfen, ob das Spiel beendet oder geändert wurde

@@ -59,7 +59,7 @@ Der frühere Cloudflare Worker (`worker/`) und der Branch `data` gehören zur al
 | Bereich | Inhalt |
 |---|---|
 | `<style id="cardCss">` | **Karten-Design**, Größen in `cqw`, skaliert mit der Kartenbreite |
-| zweites `<style>` | App-Design: Kopfzeile, Startseite, Blatt, Toast, Handy-Layout (`max-width:640px`), Druck |
+| zweites `<style>` | App-Design: Kopfzeile (nur auf dem Blatt), Startseite, Blatt, Toast, Handy-Layout (`max-width:640px` oder quer mit `max-height:520px`, gleiche Abfrage wie `PHONE_MQ` im JS), Druck. Safe-Areas per `env(safe-area-inset-*)`, feste Grundfarbe `#1d1b3a` auf `html` gegen weiße Ränder auf dem iPhone |
 | Markup | Kopfzeile, Ansichten `#vMsg` (Laden/Fehler/alte Kategorienliste), `#vStart`, `#vSheet` |
 | `// @@SEED-START … @@SEED-END` | Seed-Mathematik: Parsen, Masterliste, Fingerprint, Rang/Unrang, Inhalts-Hash, Zufall |
 | Zustand `S` | `spiel` (aus `runde.json`: `{beendet, kategorien, master, fp}`), offenes `blatt {seed, name, own}`, `card`, `marks`, `wins` |
