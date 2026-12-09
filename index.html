@@ -50,6 +50,9 @@
 .cell:focus-visible{outline:.6cqw solid var(--ink);outline-offset:.3cqw}
 .cell .txt{display:block;width:100%;overflow-wrap:normal;word-break:normal;hyphens:manual;position:relative;z-index:1}
 .cell .txt.brk{overflow-wrap:anywhere}
+/* Silbentrennung (Sprache aus <html lang="de">), nur wenn die Schrift dadurch deutlich größer wird, siehe fitFor() */
+.cell .txt.hy{-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:6 3 3;
+  -webkit-hyphenate-limit-before:3;-webkit-hyphenate-limit-after:3}
 .cell.marked::after{content:"";position:absolute;inset:8%;border-radius:50%;z-index:0;pointer-events:none;
   background:radial-gradient(circle at 40% 38%,rgba(255,0,110,.40),rgba(131,56,236,.50) 70%,rgba(131,56,236,.62));
   box-shadow:0 0 0 .35cqw rgba(131,56,236,.30);transform:rotate(-12deg);animation:stamp .28s cubic-bezier(.3,1.6,.5,1)}
@@ -777,21 +780,35 @@ const FIT_MAX_DESK = 3.4, FIT_MAX_PHONE = 4.2, FIT_MIN = 1.5;
 // Gleiche Abfrage wie das Handy-Layout im CSS: dort sind die Felder größer, also auch die Schrift
 const PHONE_MQ = matchMedia('(max-width:640px),(orientation:landscape) and (max-height:520px)');
 const fitCache = new Map();
+// Felder mit Silbentrennung nur, wenn die Schrift damit mindestens um diesen Faktor größer wird
+const FIT_HY_GAIN = 1.25;
+/** Feldtext als HTML: nach „/“ darf umbrochen werden (Chrome tut das sonst nicht) */
+function cellHtml(text) { return esc(text).replace(/\//g, '/<wbr>'); }
 function fitFor(text) {
   if (fitCache.has(text)) return fitCache.get(text);
   const FIT_MAX = PHONE_MQ.matches ? FIT_MAX_PHONE : FIT_MAX_DESK;
   const cell = $('#measure .cell'), span = $('#measure .txt');
-  span.textContent = text;
+  span.innerHTML = cellHtml(text);
   const cs = getComputedStyle(cell);
   const availH = cell.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   const fits = f => { span.style.fontSize = f + 'cqw'; return span.scrollWidth <= span.clientWidth + 0.5 && span.offsetHeight <= availH + 0.5; };
-  let res;
-  if (fits(FIT_MAX)) res = { f: FIT_MAX, brk: false };
-  else if (!fits(FIT_MIN)) res = { f: FIT_MIN, brk: true };
-  else {
+  // Größte passende Schrift zwischen FIT_MIN und FIT_MAX, 0 = passt nicht einmal mit FIT_MIN
+  const best = () => {
+    if (fits(FIT_MAX)) return FIT_MAX;
+    if (!fits(FIT_MIN)) return 0;
     let lo = FIT_MIN, hi = FIT_MAX;
     for (let i = 0; i < 9; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
-    res = { f: Math.floor(lo * 0.95 * 100) / 100, brk: false };
+    return Math.floor(lo * 0.95 * 100) / 100;
+  };
+  span.className = 'txt';
+  const plain = best();
+  let res = { f: plain || FIT_MIN, brk: !plain, hy: false };
+  if (plain < FIT_MAX) {
+    // Lange Wörter begrenzen die Schrift: mit Silbentrennung messen
+    span.className = 'txt hy';
+    const hy = best();
+    span.className = 'txt';
+    if (hy && hy >= (plain || FIT_MIN) * FIT_HY_GAIN) res = { f: hy, brk: false, hy: true };
   }
   fitCache.set(text, res);
   return res;
@@ -807,7 +824,7 @@ function cardMarkup(card, opts = {}) {
       cells += `<button type="button" class="${cls}" data-p="${p}"${st} aria-label="Joker"><span class="star">★</span><span class="jtxt">JOKER</span></button>`;
     } else {
       const t = card.texts[p < JOKER_POS ? p : p - 1], fit = fitFor(t);
-      cells += `<button type="button" class="${cls}" data-p="${p}"${st}><span class="txt${fit.brk ? ' brk' : ''}" style="font-size:${fit.f}cqw">${esc(t)}</span></button>`;
+      cells += `<button type="button" class="${cls}" data-p="${p}"${st}><span class="txt${fit.brk ? ' brk' : ''}${fit.hy ? ' hy' : ''}" style="font-size:${fit.f}cqw">${cellHtml(t)}</span></button>`;
     }
   }
   return `<div class="card"><div class="card-in"><div class="card-head">${head}</div><div class="grid">${cells}</div><div class="card-seed">SEED · ${esc(card.seed)}</div></div></div>`;
